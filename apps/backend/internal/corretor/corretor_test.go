@@ -218,3 +218,43 @@ func TestExecutarRecusaTextoLongo(t *testing.T) {
 		t.Fatalf("erro = %v", err)
 	}
 }
+
+func TestNormalizarNotasEnem(t *testing.T) {
+	brutas := []NotaBruta{{1, 130, " a "}, {2, 250, ""}, {3, -10, ""}, {4, 59, ""}, {5, 61, ""}}
+	notas, err := NormalizarNotas(brutas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	esperado := []int{120, 200, 0, 40, 80}
+	for i, n := range notas {
+		if n.NotaIA != esperado[i] || n.Competencia != i+1 {
+			t.Fatalf("competência %d: %d, esperava %d", i+1, n.NotaIA, esperado[i])
+		}
+	}
+	if notas[0].Justificativa != "a" {
+		t.Fatalf("justificativa sem trim: %q", notas[0].Justificativa)
+	}
+	if _, err := NormalizarNotas(brutas[:4]); err == nil {
+		t.Fatal("aceitou notas incompletas")
+	}
+}
+
+func TestSimuladoAvaliaEnem(t *testing.T) {
+	boa := "A mobilidade urbana é um desafio.\n\nSegundo pesquisas, o trânsito piora porque faltam ônibus, por exemplo nas periferias.\n\nAlém disso, as ciclovias são poucas. No entanto, há saídas.\n\nPortanto, o governo deve ampliar o transporte por meio de investimentos, a fim de reduzir o tempo de deslocamento, como em corredores exclusivos."
+	fraca := "eu acho que o transito e ruim"
+	nb, _ := AvaliarEnem(context.Background(), Simulado{}, boa, "Desafios da mobilidade urbana", 0)
+	nf, _ := AvaliarEnem(context.Background(), Simulado{}, fraca, "Desafios da mobilidade urbana", 3)
+	soma := func(ns []dominio.NotaEnem) int {
+		s := 0
+		for _, n := range ns {
+			s += n.NotaIA
+		}
+		return s
+	}
+	if soma(nb) <= soma(nf) {
+		t.Fatalf("texto bem estruturado (%d) deveria superar o fraco (%d)", soma(nb), soma(nf))
+	}
+	if nf[4].NotaIA != 0 {
+		t.Fatalf("sem proposta de intervenção, C5 deveria ser 0: %d", nf[4].NotaIA)
+	}
+}

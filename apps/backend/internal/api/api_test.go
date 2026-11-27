@@ -667,3 +667,102 @@ func TestEnvioPeloAluno(t *testing.T) {
 	}
 	exigir(t, ultimo, 429, "muitas tentativas")
 }
+
+func TestCompetenciasEnem(t *testing.T) {
+	c, _ := novoAmbiente(t, nil)
+	admin := c.login("admin@escola.test", "senha-do-admin")
+	prof := novoProfessor(c, admin)
+
+	// Dissertativo-argumentativo liga o ENEM por padrão; os outros gêneros não.
+	r := c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Desafios da mobilidade urbana", "genero": "Dissertativo-argumentativo", "turmas": []string{"9º A"}})
+	exigir(t, r, 201, "proposta enem")
+	if r.corpo["enem"] != true {
+		t.Fatalf("dissertativo sem enem: %s", r.bruto)
+	}
+	enem := r.corpo["id"].(string)
+	r = c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Um dia na feira", "genero": "Narrativo", "turmas": []string{"9º A"}})
+	if r.corpo["enem"] != false {
+		t.Fatalf("narrativo com enem: %s", r.bruto)
+	}
+	narrativa := r.corpo["id"].(string)
+
+	conteudo := "A mobilidade urbana é um desafio nas cidades brasileiras.\n\nSegundo pesquisas, o trânsito consome horas do dia, pois faltam ônibus. Além disso, as ciclovias são poucas.\n\nPortanto, o governo deve ampliar o transporte público por meio de investimentos, a fim de reduzir o tempo de deslocamento."
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Onça Jade", "conteudo": conteudo, "consentimento": true, "proposta_id": enem})
+	exigir(t, r, 201, "texto enem")
+	id := r.corpo["id"].(string)
+	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": []map[string]any{{"competencia": 1, "nota": 120}}}), 409, "notas antes da correção")
+
+	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=true", prof, nil)
+	exigir(t, r, 200, "corrigir enem")
+	if r.corpo["enem"] != true {
+		t.Fatalf("texto sem a marca enem: %s", r.bruto)
+	}
+	notas := lista(r.corpo["notas_enem"])
+	if len(notas) != 5 {
+		t.Fatalf("esperava 5 notas: %s", r.bruto)
+	}
+	total := 0
+	var validar []map[string]any
+	for _, n := range notas {
+		m := n.(map[string]any)
+		v := int(m["nota_ia"].(float64))
+		if v%40 != 0 || v < 0 || v > 200 || m["nota_professor"] != nil || m["justificativa"] == "" {
+			t.Fatalf("nota sugerida inválida: %v", m)
+		}
+		if m["competencia"].(float64) == 3 {
+			// O professor discorda da IA em uma competência.
+			if v == 200 {
+				v = 160
+			} else {
+				v += 40
+			}
+		}
+		total += v
+		validar = append(validar, map[string]any{"competencia": m["competencia"], "nota": v})
+	}
+
+	exigir(t, c.chamar("POST", "/api/textos/"+id+"/decisoes", prof, map[string]any{"decisao": "aceita"}), 200, "decidir todos")
+	exigir(t, c.chamar("POST", "/api/textos/"+id+"/enviar", prof, nil), 409, "enviar sem validar notas")
+	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", admin, map[string]any{"notas": validar}), 403, "admin validando")
+	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": []map[string]any{{"competencia": 1, "nota": 50}}}), 422, "nota fora dos níveis")
+	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": []map[string]any{{"competencia": 6, "nota": 40}}}), 422, "competência inexistente")
+	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": []any{}}), 422, "sem notas")
+
+	r = c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": validar})
+	exigir(t, r, 200, "validar notas")
+	for _, n := range lista(r.corpo["notas_enem"]) {
+		if n.(map[string]any)["nota_professor"] == nil {
+			t.Fatalf("nota sem validação: %s", r.bruto)
+		}
+	}
+	exigir(t, c.chamar("POST", "/api/textos/"+id+"/enviar", prof, nil), 200, "enviar")
+
+	r = c.chamar("GET", "/api/textos/"+id+"/devolutiva", prof, nil)
+	exigir(t, r, 200, "devolutiva")
+	if len(lista(r.corpo["notas_enem"])) != 5 || int(r.corpo["nota_enem_total"].(float64)) != total {
+		t.Fatalf("devolutiva com notas erradas (total %d): %s", total, r.bruto)
+	}
+
+	r = c.chamar("GET", "/api/metricas", admin, nil)
+	exigir(t, r, 200, "métricas")
+	e, ok := r.corpo["enem"].(map[string]any)
+	if !ok || e["redacoes"].(float64) != 1 || int(e["media_total_professor"].(float64)) != total || len(lista(e["competencias"])) != 5 {
+		t.Fatalf("métricas do enem: %s", r.bruto)
+	}
+
+	// Fora do ENEM a correção não sugere notas.
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Ipê Lilás", "conteudo": "Fui na feira com a familia.", "consentimento": true, "proposta_id": narrativa})
+	outro := r.corpo["id"].(string)
+	r = c.chamar("POST", "/api/textos/"+outro+"/corrigir?aguardar=true", prof, nil)
+	if r.corpo["enem"] != false || len(lista(r.corpo["notas_enem"])) != 0 {
+		t.Fatalf("narrativo com notas: %s", r.bruto)
+	}
+	exigir(t, c.chamar("PUT", "/api/textos/"+outro+"/notas-enem", prof, map[string]any{"notas": []map[string]any{{"competencia": 1, "nota": 120}}}), 409, "notas fora do enem")
+
+	// O professor também liga o ENEM numa proposta de outro gênero.
+	r = c.chamar("PATCH", "/api/propostas/"+narrativa, prof, map[string]any{"enem": true})
+	exigir(t, r, 200, "ligar enem")
+	if r.corpo["enem"] != true {
+		t.Fatalf("enem não ligou: %s", r.bruto)
+	}
+}

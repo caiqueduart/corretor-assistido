@@ -106,6 +106,13 @@ type erroAPI struct {
 
 func (a *Anthropic) Corrigir(ctx context.Context, texto string, criterios []string) (Resposta, error) {
 	sistema, usuario := MontarPedido(texto, criterios)
+	var out Resposta
+	return out, a.chamar(ctx, sistema, usuario, esquema(criterios), &out)
+}
+
+// chamar envia o pedido com saída estruturada e decodifica a resposta em destino,
+// repetindo nos erros temporários.
+func (a *Anthropic) chamar(ctx context.Context, sistema, usuario string, schema map[string]any, destino any) error {
 	maxTok := a.MaxTokens
 	if maxTok <= 0 {
 		maxTok = 16000
@@ -116,11 +123,11 @@ func (a *Anthropic) Corrigir(ctx context.Context, texto string, criterios []stri
 		System:    sistema,
 		Messages:  []mensagemAPI{{Role: "user", Content: usuario}},
 		OutputConfig: map[string]any{
-			"format": map[string]any{"type": "json_schema", "schema": esquema(criterios)},
+			"format": map[string]any{"type": "json_schema", "schema": schema},
 		},
 	})
 	if err != nil {
-		return Resposta{}, err
+		return err
 	}
 	tentativas := a.Tentativas
 	if tentativas <= 0 {
@@ -128,9 +135,12 @@ func (a *Anthropic) Corrigir(ctx context.Context, texto string, criterios []stri
 	}
 	var ultimo error
 	for t := 0; t < tentativas; t++ {
-		resp, espera, err := a.enviar(ctx, corpo)
+		texto, espera, err := a.enviar(ctx, corpo)
 		if err == nil {
-			return resp, nil
+			if err := json.Unmarshal([]byte(texto), destino); err != nil {
+				return fmt.Errorf("%w: %v", ErrFormato, err)
+			}
+			return nil
 		}
 		ultimo = err
 		if espera < 0 || t == tentativas-1 {
@@ -141,19 +151,20 @@ func (a *Anthropic) Corrigir(ctx context.Context, texto string, criterios []stri
 		}
 		select {
 		case <-ctx.Done():
-			return Resposta{}, ctx.Err()
+			return ctx.Err()
 		case <-time.After(espera):
 		}
 	}
-	return Resposta{}, ultimo
+	return ultimo
 }
 
-// enviar faz uma chamada. espera >= 0 indica erro temporário (0 = usar o intervalo padrão);
+// enviar faz uma chamada e devolve o bloco de texto da resposta.
+// espera >= 0 indica erro temporário (0 = usar o intervalo padrão);
 // espera < 0 indica erro definitivo.
-func (a *Anthropic) enviar(ctx context.Context, corpo []byte) (Resposta, time.Duration, error) {
+func (a *Anthropic) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.BaseURL+"/v1/messages", bytes.NewReader(corpo))
 	if err != nil {
-		return Resposta{}, -1, err
+		return "", -1, err
 	}
 	req.Header.Set("content-type", "application/json")
 	req.Header.Set("x-api-key", a.APIKey)
@@ -165,14 +176,14 @@ func (a *Anthropic) enviar(ctx context.Context, corpo []byte) (Resposta, time.Du
 	res, err := cli.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Resposta{}, -1, ctx.Err()
+			return "", -1, ctx.Err()
 		}
-		return Resposta{}, 0, fmt.Errorf("%w: %v", ErrIndisponivel, err)
+		return "", 0, fmt.Errorf("%w: %v", ErrIndisponivel, err)
 	}
 	defer res.Body.Close()
 	dados, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
 	if err != nil {
-		return Resposta{}, 0, fmt.Errorf("%w: %v", ErrIndisponivel, err)
+		return "", 0, fmt.Errorf("%w: %v", ErrIndisponivel, err)
 	}
 	if res.StatusCode != http.StatusOK {
 		var e erroAPI
@@ -180,36 +191,31 @@ func (a *Anthropic) enviar(ctx context.Context, corpo []byte) (Resposta, time.Du
 		msg := fmt.Sprintf("HTTP %d %s: %s", res.StatusCode, e.Error.Type, e.Error.Message)
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests:
-			return Resposta{}, retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrLimite, msg)
+			return "", retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrLimite, msg)
 		case res.StatusCode >= 500 || res.StatusCode == 529:
-			return Resposta{}, retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrIndisponivel, msg)
+			return "", retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrIndisponivel, msg)
 		case res.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(e.Error.Message), "too long"):
-			return Resposta{}, -1, fmt.Errorf("%w (%s)", ErrTextoMuitoLong, msg)
+			return "", -1, fmt.Errorf("%w (%s)", ErrTextoMuitoLong, msg)
 		default:
-			return Resposta{}, -1, fmt.Errorf("%w (%s)", ErrConfiguracao, msg)
+			return "", -1, fmt.Errorf("%w (%s)", ErrConfiguracao, msg)
 		}
 	}
 	var r respostaAPI
 	if err := json.Unmarshal(dados, &r); err != nil {
-		return Resposta{}, -1, fmt.Errorf("%w: %v", ErrFormato, err)
+		return "", -1, fmt.Errorf("%w: %v", ErrFormato, err)
 	}
 	switch r.StopReason {
 	case "refusal":
-		return Resposta{}, -1, ErrRecusa
+		return "", -1, ErrRecusa
 	case "max_tokens":
-		return Resposta{}, -1, fmt.Errorf("%w: resposta cortada pelo limite de tokens", ErrFormato)
+		return "", -1, fmt.Errorf("%w: resposta cortada pelo limite de tokens", ErrFormato)
 	}
 	for _, c := range r.Content {
-		if c.Type != "text" {
-			continue
+		if c.Type == "text" {
+			return c.Text, -1, nil
 		}
-		var out Resposta
-		if err := json.Unmarshal([]byte(c.Text), &out); err != nil {
-			return Resposta{}, -1, fmt.Errorf("%w: %v", ErrFormato, err)
-		}
-		return out, -1, nil
 	}
-	return Resposta{}, -1, fmt.Errorf("%w: resposta sem bloco de texto", ErrFormato)
+	return "", -1, fmt.Errorf("%w: resposta sem bloco de texto", ErrFormato)
 }
 
 func retryAfter(v string) time.Duration {

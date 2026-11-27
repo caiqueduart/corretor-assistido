@@ -9,7 +9,7 @@ import (
 	"corretor-textual/internal/dominio"
 )
 
-const colsProposta = `p.id, p.tema, p.genero, p.enunciado, p.turmas, p.prazo, p.encerrada, p.criado_por, p.criado_em, p.atualizado_em,
+const colsProposta = `p.id, p.tema, p.genero, p.enunciado, p.turmas, p.prazo, p.encerrada, p.enem, p.criado_por, p.criado_em, p.atualizado_em,
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id),
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id AND t.status IN ('pendente', 'corrigindo')),
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id AND t.status = 'revisao'),
@@ -19,10 +19,10 @@ func scanProposta(r interface{ Scan(...any) error }) (dominio.Proposta, error) {
 	var p dominio.Proposta
 	var turmas string
 	var prazo, criadoPor sql.NullString
-	var encerrada int
+	var encerrada, enem int
 	var criado, atualizado int64
 	c := &p.Contagem
-	err := r.Scan(&p.ID, &p.Tema, &p.Genero, &p.Enunciado, &turmas, &prazo, &encerrada, &criadoPor, &criado, &atualizado,
+	err := r.Scan(&p.ID, &p.Tema, &p.Genero, &p.Enunciado, &turmas, &prazo, &encerrada, &enem, &criadoPor, &criado, &atualizado,
 		&c.Total, &c.AguardandoIA, &c.Revisao, &c.Concluidos)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -34,6 +34,7 @@ func scanProposta(r interface{ Scan(...any) error }) (dominio.Proposta, error) {
 	_ = json.Unmarshal([]byte(turmas), &p.Turmas)
 	p.Prazo = strNula(prazo)
 	p.Encerrada = encerrada == 1
+	p.Enem = enem == 1
 	p.CriadoPor = strNula(criadoPor)
 	p.CriadoEm = deMs(criado)
 	p.AtualizadoEm = deMs(atualizado)
@@ -47,9 +48,9 @@ func (s *Store) CriarProposta(ctx context.Context, p dominio.Proposta) (dominio.
 	}
 	agora := ms(s.now())
 	turmas, _ := json.Marshal(p.Turmas)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO propostas (id, tema, genero, enunciado, turmas, prazo, encerrada, criado_por, criado_em, atualizado_em)
-		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-		p.ID, p.Tema, p.Genero, p.Enunciado, string(turmas), nulo(p.Prazo), nulo(p.CriadoPor), agora, agora)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO propostas (id, tema, genero, enunciado, turmas, prazo, encerrada, enem, criado_por, criado_em, atualizado_em)
+		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+		p.ID, p.Tema, p.Genero, p.Enunciado, string(turmas), nulo(p.Prazo), b2i(p.Enem), nulo(p.CriadoPor), agora, agora)
 	if err != nil {
 		return p, err
 	}
@@ -94,6 +95,7 @@ type AlteracaoProposta struct {
 	Prazo       *string
 	LimparPrazo bool
 	Encerrada   *bool
+	Enem        *bool
 }
 
 func (s *Store) AtualizarProposta(ctx context.Context, id string, a AlteracaoProposta) (dominio.Proposta, error) {
@@ -121,9 +123,12 @@ func (s *Store) AtualizarProposta(ctx context.Context, id string, a AlteracaoPro
 	if a.Encerrada != nil {
 		atual.Encerrada = *a.Encerrada
 	}
+	if a.Enem != nil {
+		atual.Enem = *a.Enem
+	}
 	turmas, _ := json.Marshal(atual.Turmas)
-	if _, err := s.db.ExecContext(ctx, `UPDATE propostas SET tema = ?, genero = ?, enunciado = ?, turmas = ?, prazo = ?, encerrada = ?, atualizado_em = ? WHERE id = ?`,
-		atual.Tema, atual.Genero, atual.Enunciado, string(turmas), nulo(atual.Prazo), b2i(atual.Encerrada), ms(s.now()), id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE propostas SET tema = ?, genero = ?, enunciado = ?, turmas = ?, prazo = ?, encerrada = ?, enem = ?, atualizado_em = ? WHERE id = ?`,
+		atual.Tema, atual.Genero, atual.Enunciado, string(turmas), nulo(atual.Prazo), b2i(atual.Encerrada), b2i(atual.Enem), ms(s.now()), id); err != nil {
 		return atual, err
 	}
 	return s.BuscarProposta(ctx, id)
