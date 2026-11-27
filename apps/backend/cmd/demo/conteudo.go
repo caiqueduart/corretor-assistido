@@ -54,7 +54,8 @@ type propostaDemo struct {
 	turmas    []string
 	prazoDias int // em relação a hoje
 	encerrada bool
-	criadaHa  int // dias atrás
+	enem      bool // avalia as competências do ENEM (o padrão do dissertativo-argumentativo)
+	criadaHa  int  // dias atrás
 	frases    []string
 }
 
@@ -64,9 +65,11 @@ var propostasDemo = []propostaDemo{
 		genero:    "Dissertativo-argumentativo",
 		enunciado: "Com base nos textos lidos em sala, escreva um texto dissertativo-argumentativo sobre os desafios de se deslocar no campo e na cidade. Apresente ao menos dois argumentos e uma proposta de solução.",
 		turmas:    []string{"9º A"},
-		prazoDias: 2, criadaHa: 9,
+		prazoDias: 2, criadaHa: 9, enem: true,
 		frases: []string{
 			"Todo dia eu pego o onibus antes das seis horas pra chegar na escola.",
+			"Segundo uma pesquisa feita pela turma, metade dos alunos gasta mais de uma hora no caminho.",
+			"Portanto, a prefeitura deve criar linhas escolares por meio de parcerias com as empresas de onibus, a fim de garantir que ninguem perca aula.",
 			"Na minha opinião o transporte público precisa melhorar muito.",
 			"O caminho é longo e as vezes o onibus nem passa quando chove.",
 			"Muita gente ja desistiu de estudar por causa da distância.",
@@ -149,6 +152,27 @@ var propostasDemo = []propostaDemo{
 		enunciado: "Narre uma festa ou celebração da sua comunidade, com personagens, lugar e um acontecimento inesperado.",
 		turmas:    []string{"8º B"},
 		prazoDias: 20, criadaHa: 1,
+	},
+	{
+		tema:      "Caminhos para combater a desinformação entre os jovens",
+		genero:    "Dissertativo-argumentativo",
+		enunciado: "A partir dos textos motivadores, redija um texto dissertativo-argumentativo sobre os caminhos para combater a desinformação entre os jovens. Defenda um ponto de vista e elabore uma proposta de intervenção que respeite os direitos humanos.",
+		turmas:    []string{"9º A"},
+		prazoDias: -24, encerrada: true, enem: true, criadaHa: 34,
+		frases: []string{
+			"Nos dias de hoje, a desinformação se espalha muito rapido pelas redes sociais.",
+			"Segundo pesquisas recentes, a maioria dos jovens ja compartilhou uma noticia falsa sem perceber.",
+			"Isso acontece porque as mensagens chegam pelo celular e parecem confiáveis.",
+			"Além disso, muitas familias não conversam sobre o que leem na internet.",
+			"Por exemplo, na pandemia circularam receitas falsas que colocaram vidas em risco.",
+			"No entanto, a escola pode ensinar a checar a fonte antes de acreditar em algo.",
+			"Cê sabe quem escreveu a mensagem que chegou no grupo da familia?",
+			"Dessa forma, o jovem aprende a desconfiar de títulos exagerados.",
+			"Mais nem sempre há tempo nas aulas pra falar sobre isso.",
+			"Portanto, o Ministério da Educação deve incluir a educação midiática no currículo por meio de oficinas semanais, a fim de formar leitores críticos.",
+			"A mídia também precisa divulgar campanhas de checagem para que a população reconheça boatos.",
+			"Em suma, combater a desinformação é responsabilidade de toda a sociedade.",
+		},
 	},
 }
 
