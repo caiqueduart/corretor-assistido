@@ -23,8 +23,8 @@ export const ADMIN_ROUTES: Routes = [
             },
             {
                 path: 'configuracao',
-                title: 'Configuração · Administração · Corretor Assistido',
-                data: { trilha: [{ rotulo: 'Configuração' }] },
+                title: 'Configurações · Administração · Corretor Assistido',
+                data: { trilha: [{ rotulo: 'Configurações' }] },
                 canDeactivate: [confirmarSaida],
                 loadComponent: () => import('./configuracao/configuracao-page').then((m) => m.ConfiguracaoPage),
             },

@@ -33,6 +33,7 @@ const PROFESSOR: SecaoNavegacao = {
         INICIO,
         { rota: '/propostas', rotulo: 'Propostas', icone: 'proposta' },
         { rota: '/redacoes', rotulo: 'Redações', icone: 'redacoes' },
+        { rota: '/correcoes', rotulo: 'Correções', icone: 'selo' },
         { rota: '/alunos', rotulo: 'Alunos', icone: 'alunos' },
     ],
 };

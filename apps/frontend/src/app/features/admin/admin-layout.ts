@@ -8,7 +8,7 @@ interface Aba {
 
 const ABAS: readonly Aba[] = [
     { rota: 'usuarios', rotulo: 'Usuários' },
-    { rota: 'configuracao', rotulo: 'Configuração' },
+    { rota: 'configuracao', rotulo: 'Configurações' },
     { rota: 'auditoria', rotulo: 'Auditoria' },
     { rota: 'metricas', rotulo: 'Métricas' },
 ];

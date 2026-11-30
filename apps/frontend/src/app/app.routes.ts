@@ -70,6 +70,12 @@ export const routes: Routes = [
                             import('./features/redacoes/importar-page/importar-page').then((m) => m.ImportarPage),
                     },
                     {
+                        path: 'correcoes',
+                        title: 'Correções · Corretor Assistido',
+                        data: { trilha: [{ rotulo: 'Correções' }] },
+                        loadComponent: () => import('./features/correcoes/correcoes-page').then((m) => m.CorrecoesPage),
+                    },
+                    {
                         path: 'redacoes/:id',
                         title: 'Revisão · Corretor Assistido',
                         data: { trilha: [{ rotulo: 'Redações', link: '/redacoes' }, { rotulo: ':redacao' }] },
