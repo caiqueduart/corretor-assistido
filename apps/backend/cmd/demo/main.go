@@ -41,7 +41,7 @@ var usuariosDemo = []usuarioDemo{
 
 // Códigos conhecidos para demonstrar a Área do aluno.
 var codigosDemo = map[string]string{
-	"Jequitibá Coral": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta
+	"Jequitibá Coral": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
 	"Preguiça Oliva":  "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
 	"Ipê Lilás":       "DEMO-0003", // 8º A, tem devolutivas para ver
 }
@@ -223,8 +223,13 @@ func (d *demo) criarConteudo() error {
 		}
 		alunos := alunosDa(p.turmas)
 		// Na mobilidade, quem tem o código DEMO-0001 ainda não entregou.
-		if i == 0 {
+		// Na desinformação (ENEM, encerrada), ele já tem a devolutiva com as notas.
+		switch i {
+		case 0:
 			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+		case len(propostasDemo) - 1:
+			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+			alunos = append(alunos[len(alunos)-1:], alunos[:len(alunos)-1]...)
 		}
 		for j, situacao := range planos[i] {
 			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, p.enem); err != nil {
