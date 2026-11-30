@@ -41,9 +41,9 @@ var usuariosDemo = []usuarioDemo{
 
 // Códigos conhecidos para demonstrar a Área do aluno.
 var codigosDemo = map[string]string{
-	"Jequitibá Coral": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
-	"Preguiça Oliva":  "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
-	"Ipê Lilás":       "DEMO-0003", // 8º A, tem devolutivas para ver
+	"2026091009": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
+	"2026091006": "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
+	"2026081001": "DEMO-0003", // 8º A, tem devolutivas para ver
 }
 
 // Situações de uma redação na demonstração.
@@ -64,7 +64,7 @@ type demo struct {
 	usuarios map[string]dominio.Usuario // por e-mail
 	cfg      dominio.Configuracao
 	contagem map[string]int
-	codigos  map[string]string // apelido → código (só para os arquivos da demonstração)
+	codigos  map[string]string // matrícula → código (só para os arquivos da demonstração)
 }
 
 func main() {
@@ -226,9 +226,9 @@ func (d *demo) criarConteudo() error {
 		// Na desinformação (ENEM, encerrada), ele já tem a devolutiva com as notas.
 		switch i {
 		case 0:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
 		case len(propostasDemo) - 1:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
 			alunos = append(alunos[len(alunos)-1:], alunos[:len(alunos)-1]...)
 		}
 		for j, situacao := range planos[i] {
@@ -255,8 +255,8 @@ func (d *demo) criarConteudo() error {
 		situacao string
 		dias     int
 	}{
-		{"Arara Índigo", devolvida, 18}, {"Mandacaru Bordô", devolvida, 14}, {"Boto Cinza", parcial, 4},
-		{"Cutia Índigo", nova, 2}, {"Pequi Marfim", pendente, 1},
+		{"2026082001", devolvida, 18}, {"2026091001", devolvida, 14}, {"2026082003", parcial, 4},
+		{"2026091008", nova, 2}, {"2026082002", pendente, 1},
 	}
 	for _, a := range avulsas {
 		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, false); err != nil {
@@ -273,9 +273,9 @@ func (d *demo) criarConteudo() error {
 	return nil
 }
 
-func ordenarSemEntregaPorUltimo(alunos []alunoDemo, apelido string) []alunoDemo {
+func ordenarSemEntregaPorUltimo(alunos []alunoDemo, matricula string) []alunoDemo {
 	out := slices.Clone(alunos)
-	i := slices.IndexFunc(out, func(a alunoDemo) bool { return a.apelido == apelido })
+	i := slices.IndexFunc(out, func(a alunoDemo) bool { return a.matricula == matricula })
 	if i >= 0 {
 		a := out[i]
 		out = append(slices.Delete(out, i, i+1), a)
@@ -283,8 +283,8 @@ func ordenarSemEntregaPorUltimo(alunos []alunoDemo, apelido string) []alunoDemo 
 	return out
 }
 
-func buscarAluno(apelido string) alunoDemo {
-	i := slices.IndexFunc(alunosDemo, func(a alunoDemo) bool { return a.apelido == apelido })
+func buscarAluno(matricula string) alunoDemo {
+	i := slices.IndexFunc(alunosDemo, func(a alunoDemo) bool { return a.matricula == matricula })
 	return alunosDemo[i]
 }
 
@@ -366,7 +366,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 	conteudo := d.montarTexto(frases, enem)
 
 	t := dominio.Texto{
-		AlunoCodigo: aluno.apelido, Turma: aluno.turma, Grupo: aluno.grupo,
+		AlunoCodigo: aluno.matricula, Turma: aluno.turma, Grupo: aluno.grupo,
 		Titulo: tema, Conteudo: conteudo, Versao: 1, Status: dominio.StatusPendente,
 		Consentimento: true, CriadoPor: &prof.ID, CriadoEm: criada, AtualizadoEm: criada,
 		PropostaID: propostaID, Origem: dominio.OrigemProfessor,
@@ -453,7 +453,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 func (d *demo) gerarCodigos() error {
 	codigos := map[string]string{}
 	for i, a := range alunosDemo {
-		codigo, ok := codigosDemo[a.apelido]
+		codigo, ok := codigosDemo[a.matricula]
 		if !ok {
 			var err error
 			if codigo, err = auth.GerarCodigoAcesso(); err != nil {
@@ -462,11 +462,11 @@ func (d *demo) gerarCodigos() error {
 		}
 		prof := d.professorDa(a.turma)
 		d.relogio(d.em(10, 14, i))
-		c := dominio.CodigoAcesso{AlunoCodigo: a.apelido, Turma: a.turma, Grupo: a.grupo}
+		c := dominio.CodigoAcesso{AlunoCodigo: a.matricula, Turma: a.turma, Grupo: a.grupo}
 		if _, err := d.st.GravarCodigo(d.ctx, c, auth.HashCodigo(codigo), &prof.ID); err != nil {
 			return err
 		}
-		codigos[a.apelido] = codigo
+		codigos[a.matricula] = codigo
 	}
 	d.codigos = codigos
 	for _, email := range []string{"professor@escola.exemplo", "joao@escola.exemplo"} {
@@ -482,7 +482,7 @@ func (d *demo) resumo(pasta string) error {
 	// Lista de chamada fictícia, para importar na tela de Alunos.
 	nomes := map[string]string{}
 	for _, a := range alunosDemo {
-		nomes[a.apelido] = a.nome
+		nomes[a.matricula] = a.nome
 	}
 	lista, _ := json.MarshalIndent(map[string]any{"tipo": "corretor-chamada", "versao": 1, "alunos": nomes}, "", "  ")
 	arqLista := filepath.Join(pasta, "lista-de-chamada-demo.json")
@@ -497,9 +497,9 @@ func (d *demo) resumo(pasta string) error {
 		return err
 	}
 	w := csv.NewWriter(f)
-	_ = w.Write([]string{"apelido", "turma", "nome_ficticio", "codigo"})
+	_ = w.Write([]string{"matricula", "turma", "nome_ficticio", "codigo"})
 	for _, a := range alunosDemo {
-		_ = w.Write([]string{a.apelido, a.turma, a.nome, d.codigos[a.apelido]})
+		_ = w.Write([]string{a.matricula, a.turma, a.nome, d.codigos[a.matricula]})
 	}
 	w.Flush()
 	if err := f.Close(); err != nil {
@@ -521,8 +521,8 @@ func (d *demo) resumo(pasta string) error {
 		fmt.Printf("  %-9s %-26s %s%s\n", u.perfil, u.email, u.senha, situacao)
 	}
 	fmt.Println("\nÁrea do aluno (/aluno):")
-	for apelido, codigo := range map[string]string{"Jequitibá Coral": codigosDemo["Jequitibá Coral"], "Preguiça Oliva": codigosDemo["Preguiça Oliva"], "Ipê Lilás": codigosDemo["Ipê Lilás"]} {
-		fmt.Printf("  %s  %s\n", codigo, apelido)
+	for matricula, codigo := range map[string]string{"2026091009": codigosDemo["2026091009"], "2026091006": codigosDemo["2026091006"], "2026081001": codigosDemo["2026081001"]} {
+		fmt.Printf("  %s  %s\n", codigo, matricula)
 	}
 	fmt.Printf("\nLista de chamada fictícia: %s (importe em Alunos › Importar cópia)\n", arqLista)
 	fmt.Printf("Todos os códigos: %s\n", arqCodigos)

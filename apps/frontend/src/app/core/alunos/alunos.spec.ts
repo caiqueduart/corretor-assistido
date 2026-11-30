@@ -2,31 +2,24 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../auth/auth.service';
-import { TOTAL_APELIDOS, gerarApelido } from './apelidos';
 import { ChamadaService } from './chamada.service';
+import { lerMatriculas, matriculaValida, normalizarMatricula } from './matricula';
 
-describe('gerarApelido', () => {
-    it('gera "fauna/flora + cor" sem números', () => {
-        const apelido = gerarApelido([]);
-
-        expect(apelido).toMatch(/^[\p{L}-]+ [\p{L}]+$/u);
-        expect(TOTAL_APELIDOS).toBeGreaterThan(800);
+describe('matrícula', () => {
+    it('aceita matrículas e recusa nomes', () => {
+        expect(matriculaValida(' 2026080012 ')).toBe(true);
+        expect(matriculaValida('ab-2026/3')).toBe(true);
+        expect(normalizarMatricula(' ab-2026/3 ')).toBe('AB-2026/3');
+        for (const invalida of ['', '123', 'Ana Souza', 'ANASOUZA', '2026 0812', '-2026', '2026#1']) {
+            expect(matriculaValida(invalida)).toBe(false);
+        }
     });
 
-    it('não repete apelido em uso (sem diferenciar maiúsculas)', () => {
-        let i = 0;
-        const sequencia = [0, 0, 0, 0, 0.99, 0.99];
-        const sortear = () => sequencia[i++ % sequencia.length];
-        const primeiro = gerarApelido([], () => 0);
-
-        expect(gerarApelido([primeiro.toUpperCase()], sortear)).not.toBe(primeiro);
-    });
-
-    it('acrescenta número quando todos estão em uso', () => {
-        const sempre = () => 0;
-        const usado = gerarApelido([], sempre);
-
-        expect(gerarApelido([usado], sempre)).toBe(`${usado} 2`);
+    it('lê várias matrículas sem repetir e separa as inválidas', () => {
+        expect(lerMatriculas('2026001\n2026002, 2026001;Maria')).toEqual({
+            validas: ['2026001', '2026002'],
+            invalidas: ['MARIA'],
+        });
     });
 });
 
@@ -43,28 +36,28 @@ describe('ChamadaService', () => {
         const chamada = TestBed.inject(ChamadaService);
         TestBed.tick();
 
-        chamada.definir('Ipê Lilás', ' Maria Souza ');
+        chamada.definir('2026080001', ' Maria Souza ');
 
-        expect(chamada.rotulo('Ipê Lilás')).toBe('Maria Souza (Ipê Lilás)');
-        expect(chamada.rotulo('Onça Jade')).toBe('Onça Jade');
-        expect(JSON.parse(localStorage.getItem('corretor.chamada.u1')!)).toEqual({ 'Ipê Lilás': 'Maria Souza' });
+        expect(chamada.rotulo('2026080001')).toBe('Maria Souza (2026080001)');
+        expect(chamada.rotulo('2026080002')).toBe('2026080002');
+        expect(JSON.parse(localStorage.getItem('corretor.chamada.u1')!)).toEqual({ '2026080001': 'Maria Souza' });
 
         usuario.set({ id: 'u2' });
         TestBed.tick();
-        expect(chamada.nome('Ipê Lilás')).toBeNull();
+        expect(chamada.nome('2026080001')).toBeNull();
     });
 
     it('exporta e importa a cópia, e recusa arquivo estranho', () => {
         const chamada = TestBed.inject(ChamadaService);
         TestBed.tick();
-        chamada.definir('Ipê Lilás', 'Maria');
+        chamada.definir('2026080001', 'Maria');
         const copia = chamada.exportar();
 
         chamada.esquecer();
         expect(chamada.total()).toBe(0);
 
         expect(chamada.importar(copia)).toBe(1);
-        expect(chamada.nome('Ipê Lilás')).toBe('Maria');
+        expect(chamada.nome('2026080001')).toBe('Maria');
         expect(() => chamada.importar('{"outro":1}')).toThrow('não é uma lista de chamada');
     });
 });

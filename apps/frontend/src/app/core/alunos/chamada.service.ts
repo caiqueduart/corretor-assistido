@@ -7,8 +7,8 @@ const PREFIXO = 'corretor.chamada.';
 type Lista = Readonly<Record<string, string>>;
 
 /**
- * Lista de chamada local: liga o identificador do aluno no sistema (apelido ou
- * código) ao nome real. Fica SÓ no navegador deste computador, separada por
+ * Lista de chamada local: liga a matrícula do aluno no sistema ao nome
+ * real. Fica SÓ no navegador deste computador, separada por
  * usuário; nunca vai para o servidor, para a IA, para as métricas nem para o CSV.
  */
 @Injectable({ providedIn: 'root' })
@@ -33,7 +33,7 @@ export class ChamadaService {
         return this.lista()[identificador] ?? null;
     }
 
-    /** "Maria Souza (Ipê Lilás)" quando há nome neste computador; senão, só o identificador. */
+    /** "Maria Souza (2026080012)" quando há nome neste computador; senão, só o identificador. */
     rotulo(identificador: string): string {
         const nome = this.nome(identificador);
 

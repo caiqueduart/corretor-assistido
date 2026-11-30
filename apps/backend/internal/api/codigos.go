@@ -51,13 +51,14 @@ func (s *Servidor) gerarCodigos(w http.ResponseWriter, r *http.Request, u domini
 	}
 	for i := range in.Alunos {
 		a := &in.Alunos[i]
-		a.AlunoCodigo, a.Turma, a.Grupo = strings.TrimSpace(a.AlunoCodigo), strings.TrimSpace(a.Turma), strings.TrimSpace(a.Grupo)
+		matricula, ok := dominio.NormalizarMatricula(a.AlunoCodigo)
+		a.AlunoCodigo, a.Turma, a.Grupo = matricula, strings.TrimSpace(a.Turma), strings.TrimSpace(a.Grupo)
 		if a.Grupo == "" {
 			a.Grupo = dominio.GrupoNaoInformado
 		}
 		switch {
-		case a.AlunoCodigo == "" || len([]rune(a.AlunoCodigo)) > 40:
-			falha(w, http.StatusUnprocessableEntity, "aluno_invalido", "Cada aluno precisa de um apelido de até 40 caracteres.")
+		case !ok:
+			falha(w, http.StatusUnprocessableEntity, "matricula_invalida", dominio.MensagemMatricula)
 			return
 		case a.Turma == "" || len([]rune(a.Turma)) > 30:
 			falha(w, http.StatusUnprocessableEntity, "turma_invalida", "Informe a turma (até 30 caracteres) de cada aluno.")

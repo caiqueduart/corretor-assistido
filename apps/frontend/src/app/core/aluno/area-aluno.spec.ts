@@ -10,7 +10,7 @@ import { SessaoService } from '../auth/sessao.service';
 import { AreaAlunoService } from './area-aluno.service';
 
 const PAINEL = {
-    aluno: 'Ipê Lilás',
+    aluno: '2026080001',
     turma: '8º A',
     propostas: [
         {

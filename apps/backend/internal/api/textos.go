@@ -71,6 +71,13 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 	if len([]rune(t.Conteudo)) > corretor.MaxCaracteres {
 		return t, invalido("texto_longo", fmt.Sprintf("O texto passa de %d caracteres. Divida em partes.", corretor.MaxCaracteres))
 	}
+	if t.AlunoCodigo != "" {
+		m, ok := dominio.NormalizarMatricula(t.AlunoCodigo)
+		if !ok {
+			return t, invalido("matricula_invalida", dominio.MensagemMatricula)
+		}
+		t.AlunoCodigo = m
+	}
 	propostaID := strings.TrimSpace(n.PropostaID)
 	if origemID := strings.TrimSpace(n.OrigemID); origemID != "" {
 		o, err := s.st.BuscarTexto(ctx, origemID, false)
@@ -120,7 +127,7 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 		t.PropostaID = &p.ID
 	}
 	if t.AlunoCodigo == "" {
-		return t, invalido("aluno_obrigatorio", "Informe o código do estudante. Use um código, nunca o nome.")
+		return t, invalido("aluno_obrigatorio", dominio.MensagemMatricula)
 	}
 	for _, e := range []*erroValidacao{excede("aluno_codigo", t.AlunoCodigo, 40), excede("turma", t.Turma, 30), excede("titulo", t.Titulo, 120)} {
 		if e != nil {
@@ -253,7 +260,7 @@ func (s *Servidor) importarTextos(w http.ResponseWriter, r *http.Request, u domi
 		n := base
 		n.Conteudo = conteudo
 		if strings.TrimSpace(n.AlunoCodigo) == "" && n.OrigemID == "" {
-			// Com o código em branco, o nome do arquivo vira o código do estudante.
+			// Com a matrícula em branco, o nome do arquivo (ex.: 2026080012.pdf) vira a matrícula.
 			n.AlunoCodigo = strings.TrimSuffix(nome, filepath.Ext(nome))
 		}
 		t, err := s.preparar(r.Context(), n, cfg, u)

@@ -175,10 +175,18 @@ func TestFluxoCompleto(t *testing.T) {
 	exigir(t, c.chamar("GET", "/api/usuarios", prof, nil), 403, "professora listando usuários")
 
 	// Criação com validações.
-	base := map[string]any{"aluno_codigo": "8A-07", "turma": "8º A", "grupo": "Rural", "conteudo": "Eu ja fui pra escola. Nós vai de onibus.", "consentimento": true}
-	semConsent := map[string]any{"aluno_codigo": "8A-07", "conteudo": "Texto."}
+	base := map[string]any{"aluno_codigo": "2026080007", "turma": "8º A", "grupo": "Rural", "conteudo": "Eu ja fui pra escola. Nós vai de onibus.", "consentimento": true}
+	semConsent := map[string]any{"aluno_codigo": "2026080007", "conteudo": "Texto."}
 	exigir(t, c.chamar("POST", "/api/textos", prof, semConsent), 422, "sem consentimento")
-	ruim := map[string]any{"aluno_codigo": "8A-07", "conteudo": "Texto.", "consentimento": true, "grupo": "Inventado"}
+	ruim := map[string]any{"aluno_codigo": "2026080007", "conteudo": "Texto.", "consentimento": true, "grupo": "Inventado"}
+	for _, m := range []string{"Ana Souza", "AnaSouza", "12", "2026 0800"} {
+		exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": m, "conteudo": "Texto.", "consentimento": true}), 422, "matrícula inválida "+m)
+	}
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": " 2026080099 ", "conteudo": "Texto.", "consentimento": true})
+	exigir(t, r, 201, "matrícula com espaços nas pontas")
+	if r.corpo["aluno_codigo"] != "2026080099" {
+		t.Fatalf("matrícula não normalizada: %s", r.bruto)
+	}
 	exigir(t, c.chamar("POST", "/api/textos", prof, ruim), 422, "grupo inválido")
 	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"campo_estranho": 1}), 400, "campo desconhecido")
 	exigir(t, c.chamar("POST", "/api/textos", admin, base), 403, "admin criando texto")
@@ -265,11 +273,11 @@ func TestFluxoCompleto(t *testing.T) {
 	}
 
 	// Reescrita (v2) corrigida pela "IA", em segundo plano.
-	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"origem_id": id, "aluno_codigo": "outro", "conteudo": "x", "consentimento": true}), 422, "aluno divergente")
+	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"origem_id": id, "aluno_codigo": "2026099999", "conteudo": "x", "consentimento": true}), 422, "aluno divergente")
 	r = c.chamar("POST", "/api/textos", prof, map[string]any{"origem_id": id, "conteudo": "Eu ja fui para a escola. Nós vamos de ônibus.", "consentimento": true})
 	exigir(t, r, 201, "criar reescrita")
 	v2 := r.corpo["id"].(string)
-	if r.corpo["versao"].(float64) != 2 || r.corpo["aluno_codigo"] != "8A-07" || r.corpo["grupo"] != "Rural" {
+	if r.corpo["versao"].(float64) != 2 || r.corpo["aluno_codigo"] != "2026080007" || r.corpo["grupo"] != "Rural" {
 		t.Fatalf("reescrita: %s", r.bruto)
 	}
 	r = c.chamar("POST", "/api/textos/"+v2+"/corrigir", prof, nil)
@@ -303,7 +311,7 @@ func TestFluxoCompleto(t *testing.T) {
 	}
 	r = c.chamar("GET", "/api/metricas/decisoes.csv", admin, nil)
 	exigir(t, r, 200, "csv")
-	if linhas := strings.Split(strings.TrimSpace(string(r.bruto)), "\n"); len(linhas) != 5 || !strings.HasPrefix(linhas[0], "texto_id,versao") || strings.Contains(string(r.bruto), "8A-07") {
+	if linhas := strings.Split(strings.TrimSpace(string(r.bruto)), "\n"); len(linhas) != 5 || !strings.HasPrefix(linhas[0], "texto_id,versao") || strings.Contains(string(r.bruto), "2026080007") {
 		t.Fatalf("csv inesperado:\n%s", r.bruto)
 	}
 
@@ -403,7 +411,7 @@ func TestIANaoConfigurada(t *testing.T) {
 	c, _ := novoAmbiente(t, nil)
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
-	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "X1", "conteudo": "Eu ja fui.", "consentimento": true})
+	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui.", "consentimento": true})
 	id := r.corpo["id"].(string)
 	exigir(t, c.chamar("POST", "/api/textos/"+id+"/corrigir", prof, map[string]string{"motor": "ia"}), 422, "IA ausente")
 	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=1", prof, nil)
@@ -428,7 +436,7 @@ func TestFalhaNaCorrecaoVoltaParaPendente(t *testing.T) {
 	c, _ := novoAmbiente(t, iaComErro{corretor.ErrLimite})
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
-	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "X1", "conteudo": "Eu ja fui.", "consentimento": true})
+	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui.", "consentimento": true})
 	id := r.corpo["id"].(string)
 	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=true", prof, nil)
 	exigir(t, r, 200, "corrigir")
@@ -452,7 +460,7 @@ func TestListarCompletoEDecidirSoPendentes(t *testing.T) {
 	c, _ := novoAmbiente(t, iaDupla{})
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
-	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "X1", "conteudo": "Eu ja fui e nos vamos.", "consentimento": true})
+	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui e nos vamos.", "consentimento": true})
 	id := r.corpo["id"].(string)
 	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=true", prof, nil)
 	exigir(t, r, 200, "corrigir")
@@ -520,15 +528,15 @@ func TestPropostas(t *testing.T) {
 	}
 
 	// Importar dentro da proposta: turma e título vêm dela.
-	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Ipê Lilás", "conteudo": "Eu ja fui na roça.", "consentimento": true, "proposta_id": id})
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080001", "conteudo": "Eu ja fui na roça.", "consentimento": true, "proposta_id": id})
 	exigir(t, r, 201, "texto na proposta")
 	if r.corpo["turma"] != "8º A" || r.corpo["titulo"] != "A vida no campo" || r.corpo["proposta_id"] != id {
 		t.Fatalf("herança da proposta: %s", r.bruto)
 	}
 	textoID := r.corpo["id"].(string)
-	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Onça Jade", "turma": "9º B", "conteudo": "Texto.", "consentimento": true, "proposta_id": id}), 422, "turma fora da proposta")
-	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Onça Jade", "conteudo": "Texto.", "consentimento": true, "proposta_id": "nao-existe"}), 422, "proposta inexistente")
-	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Avulso", "conteudo": "Texto avulso.", "consentimento": true}), 201, "texto avulso")
+	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080002", "turma": "9º B", "conteudo": "Texto.", "consentimento": true, "proposta_id": id}), 422, "turma fora da proposta")
+	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080002", "conteudo": "Texto.", "consentimento": true, "proposta_id": "nao-existe"}), 422, "proposta inexistente")
+	exigir(t, c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090099", "conteudo": "Texto avulso.", "consentimento": true}), 201, "texto avulso")
 
 	// Filtro e contagem.
 	if n := len(lista(c.chamar("GET", "/api/textos?proposta="+id, admin, nil).corpo["textos"])); n != 1 {
@@ -556,7 +564,7 @@ func TestPropostas(t *testing.T) {
 	if r.corpo["encerrada"] != true || r.corpo["prazo"] != nil {
 		t.Fatalf("encerrar: %s", r.bruto)
 	}
-	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Onça Jade", "conteudo": "Texto.", "consentimento": true, "proposta_id": id})
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080002", "conteudo": "Texto.", "consentimento": true, "proposta_id": id})
 	if r.status != 422 || r.erro() != "proposta_encerrada" {
 		t.Fatalf("importar em proposta encerrada: %d %s", r.status, r.bruto)
 	}
@@ -586,7 +594,7 @@ func TestEnvioPeloAluno(t *testing.T) {
 	outra := c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Outra turma", "genero": "Relato", "turmas": []string{"9º B"}}).corpo["id"].(string)
 	segunda := c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Minha escola", "genero": "Relato", "turmas": []string{"8º A"}}).corpo["id"].(string)
 
-	alunos := []map[string]any{{"aluno_codigo": "Ipê Lilás", "turma": "8º A", "grupo": grupo}, {"aluno_codigo": "Onça Jade", "turma": "8º A"}}
+	alunos := []map[string]any{{"aluno_codigo": "2026080001", "turma": "8º A", "grupo": grupo}, {"aluno_codigo": "2026080002", "turma": "8º A"}}
 	exigir(t, c.chamar("POST", "/api/codigos", prof, map[string]any{"alunos": alunos}), 422, "sem consentimento")
 	r := c.chamar("POST", "/api/codigos", prof, map[string]any{"alunos": alunos, "consentimento": true})
 	exigir(t, r, 201, "gerar códigos")
@@ -604,7 +612,7 @@ func TestEnvioPeloAluno(t *testing.T) {
 	exigir(t, c.chamar("POST", "/api/aluno/acesso", "", map[string]string{"codigo": "AAAA-BBBB"}), 401, "código errado")
 	r = c.chamar("POST", "/api/aluno/acesso", "", map[string]string{"codigo": strings.ToLower(strings.ReplaceAll(codigo, "-", ""))})
 	exigir(t, r, 200, "acesso")
-	if r.corpo["aluno"] != "Ipê Lilás" || len(lista(r.corpo["propostas"])) != 2 {
+	if r.corpo["aluno"] != "2026080001" || len(lista(r.corpo["propostas"])) != 2 {
 		t.Fatalf("painel do aluno: %s", r.bruto)
 	}
 
@@ -657,7 +665,7 @@ func TestEnvioPeloAluno(t *testing.T) {
 	novo := lista(c.chamar("POST", "/api/codigos", prof, map[string]any{"alunos": alunos[:1], "consentimento": true}).corpo["codigos"])[0].(map[string]any)["codigo"].(string)
 	exigir(t, c.chamar("POST", "/api/aluno/acesso", "", map[string]string{"codigo": codigo}), 401, "código antigo")
 	exigir(t, c.chamar("POST", "/api/aluno/acesso", "", map[string]string{"codigo": novo}), 200, "código novo")
-	exigir(t, c.chamar("DELETE", "/api/codigos/"+url.PathEscape("Ipê Lilás"), prof, nil), 204, "revogar")
+	exigir(t, c.chamar("DELETE", "/api/codigos/"+url.PathEscape("2026080001"), prof, nil), 204, "revogar")
 	exigir(t, c.chamar("POST", "/api/aluno/acesso", "", map[string]string{"codigo": novo}), 401, "revogado")
 
 	// Limite de tentativas erradas por IP.
@@ -687,7 +695,7 @@ func TestCompetenciasEnem(t *testing.T) {
 	narrativa := r.corpo["id"].(string)
 
 	conteudo := "A mobilidade urbana é um desafio nas cidades brasileiras.\n\nSegundo pesquisas, o trânsito consome horas do dia, pois faltam ônibus. Além disso, as ciclovias são poucas.\n\nPortanto, o governo deve ampliar o transporte público por meio de investimentos, a fim de reduzir o tempo de deslocamento."
-	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Onça Jade", "conteudo": conteudo, "consentimento": true, "proposta_id": enem})
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080002", "conteudo": conteudo, "consentimento": true, "proposta_id": enem})
 	exigir(t, r, 201, "texto enem")
 	id := r.corpo["id"].(string)
 	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas-enem", prof, map[string]any{"notas": []map[string]any{{"competencia": 1, "nota": 120}}}), 409, "notas antes da correção")
@@ -751,7 +759,7 @@ func TestCompetenciasEnem(t *testing.T) {
 	}
 
 	// Fora do ENEM a correção não sugere notas.
-	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "Ipê Lilás", "conteudo": "Fui na feira com a familia.", "consentimento": true, "proposta_id": narrativa})
+	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080001", "conteudo": "Fui na feira com a familia.", "consentimento": true, "proposta_id": narrativa})
 	outro := r.corpo["id"].(string)
 	r = c.chamar("POST", "/api/textos/"+outro+"/corrigir?aguardar=true", prof, nil)
 	if r.corpo["enem"] != false || len(lista(r.corpo["notas_enem"])) != 0 {

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { ConfigService, GRUPO_NAO_INFORMADO } from '../../../core/admin/config.service';
-import { gerarApelido } from '../../../core/alunos/apelidos';
 import { ChamadaService } from '../../../core/alunos/chamada.service';
 import { CodigoGerado, CodigosService, imprimirCodigos } from '../../../core/alunos/codigos.service';
+import { lerMatriculas } from '../../../core/alunos/matricula';
 import { AlunosService } from '../../../core/redacoes/alunos.service';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { Icone } from '../../../shared/icone/icone';
@@ -11,8 +11,8 @@ import { Icone } from '../../../shared/icone/icone';
 const MAXIMO = 60;
 
 /**
- * Prepara a turma para o envio pelos alunos: cadastra alunos novos (apelidos
- * sorteados) e gera os códigos de acesso. Os códigos aparecem só aqui, uma vez.
+ * Prepara a turma para o envio pelos alunos: cadastra alunos novos (pela
+ * matrícula) e gera os códigos de acesso. Os códigos aparecem só aqui, uma vez.
  * Com `regenerar`, gera direto o novo código de um aluno.
  */
 @Component({
@@ -34,7 +34,14 @@ export class PrepararTurma {
     readonly fechado = output<void>();
 
     protected readonly turma = signal('');
-    protected readonly novos = signal(0);
+    /** Matrículas dos alunos novos, como o professor digitou ou colou. */
+    protected readonly matriculasNovas = signal('');
+    protected readonly novas = computed(() => {
+        const emUso = new Set(this.existentes().map((a) => a.aluno));
+        const lidas = lerMatriculas(this.matriculasNovas());
+
+        return { ...lidas, validas: lidas.validas.filter((m) => !emUso.has(m)) };
+    });
     protected readonly grupo = signal(GRUPO_NAO_INFORMADO);
     protected readonly consentimento = signal(false);
     protected readonly marcados = signal<ReadonlySet<string>>(new Set());
@@ -75,7 +82,7 @@ export class PrepararTurma {
             .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
     });
 
-    protected readonly total = computed(() => this.novos() + this.marcados().size);
+    protected readonly total = computed(() => this.novas().validas.length + this.marcados().size);
 
     ngOnInit(): void {
         if (this.turmaInicial()) {
@@ -107,12 +114,17 @@ export class PrepararTurma {
     protected async gerar(): Promise<void> {
         const turma = this.turma().trim();
 
+        if (this.novas().invalidas.length) {
+            this.erro.set(`Matrícula inválida: ${this.novas().invalidas.join(', ')}. Use de 4 a 20 letras e números.`);
+            return;
+        }
+
         if (!turma || !this.total() || this.total() > MAXIMO || !this.consentimento()) {
             this.erro.set(
                 !turma
                     ? 'Informe a turma.'
                     : !this.total()
-                      ? 'Escolha alunos ou informe quantos alunos novos cadastrar.'
+                      ? 'Escolha alunos ou informe as matrículas dos alunos novos.'
                       : this.total() > MAXIMO
                         ? `Gere no máximo ${MAXIMO} códigos por vez.`
                         : 'Confirme o consentimento das famílias.',
@@ -120,17 +132,7 @@ export class PrepararTurma {
             return;
         }
 
-        // Apelidos novos sem repetir os que já existem.
-        const emUso = new Set([
-            ...this.alunos.alunos().map((a) => a.codigo),
-            ...this.codigos.ativos().map((c) => c.aluno),
-        ]);
-        const novos = Array.from({ length: this.novos() }, () => {
-            const apelido = gerarApelido(emUso);
-            emUso.add(apelido);
-
-            return { aluno: apelido, turma, grupo: this.grupo() };
-        });
+        const novos = this.novas().validas.map((aluno) => ({ aluno, turma, grupo: this.grupo() }));
         const existentes = this.existentes()
             .filter((a) => this.marcados().has(a.aluno))
             .map((a) => ({ aluno: a.aluno, turma, grupo: a.grupo }));

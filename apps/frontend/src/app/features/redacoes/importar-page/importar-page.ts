@@ -10,7 +10,7 @@ import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagina';
 import { Icone } from '../../../shared/icone/icone';
 import { AvisosService } from '../../../core/ui/avisos.service';
-import { gerarApelido } from '../../../core/alunos/apelidos';
+import { DICA_MATRICULA, normalizarMatricula, validarMatricula } from '../../../core/alunos/matricula';
 import { ChamadaService } from '../../../core/alunos/chamada.service';
 
 const EXTENSOES_ACEITAS = ['pdf', 'txt', 'docx'];
@@ -41,8 +41,8 @@ export class ImportarPage implements OnInit {
     protected readonly perfis = inject(ConfigService).grupos;
 
     protected readonly formulario = inject(NonNullableFormBuilder).group({
-        /** Código do aluno (novo) ou o de um aluno já acompanhado. Nunca o nome. */
-        aluno: ['', [Validators.required, Validators.maxLength(40)]],
+        /** Matrícula do aluno (novo ou já acompanhado). Nunca o nome. */
+        aluno: ['', [Validators.required, validarMatricula]],
         /** Proposta de redação; vazio = redação avulsa. */
         propostaId: [''],
         /** Nome real do aluno novo: fica só neste computador (lista de chamada local). */
@@ -115,11 +115,7 @@ export class ImportarPage implements OnInit {
         this.formulario.controls.nomeLocal.reset('');
     }
 
-    /** Preenche o código com um apelido de fauna e flora que ninguém usa ainda. */
-    protected sortear(): void {
-        this.formulario.controls.aluno.setValue(gerarApelido(this.alunos.alunos().map((aluno) => aluno.codigo)));
-        this.formulario.controls.aluno.markAsTouched();
-    }
+    protected readonly dicaMatricula = DICA_MATRICULA;
 
     /** Ao escolher um aluno já acompanhado, repete a turma e o perfil dele. */
     protected escolherExistente(codigo: string): void {
@@ -169,7 +165,7 @@ export class ImportarPage implements OnInit {
         try {
             const redacao = await this.redacoes.importar({
                 ...valores,
-                aluno: valores.aluno.trim(),
+                aluno: normalizarMatricula(valores.aluno),
                 origemId: null,
                 propostaId: propostaId || null,
                 arquivo: this.arquivo(),
