@@ -75,6 +75,10 @@ export class RevisaoPage {
         return redacao ? notasPendentes(redacao) : 0;
     });
     protected readonly total = computed(() => totalNotas(this.notas()));
+    /** No resumo: a nota do professor quando todas foram validadas; antes disso, a sugestão da IA. */
+    protected readonly notaExibida = computed(() =>
+        this.total().completo ? this.total() : totalNotas(this.notas(), false),
+    );
     /** Linhas que o texto ocupa na folha de redação (as mesmas numeradas no texto). */
     protected readonly linhas = computed(() => contarLinhas(this.redacao()?.conteudo ?? ''));
     /** No modelo ENEM, a folha termina na linha 30. */
@@ -174,6 +178,12 @@ export class RevisaoPage {
 
     protected async validarNotas(notas: NotaValidada[]): Promise<void> {
         await this.tentar(() => this.redacoes.validarNotas(this.id(), notas));
+    }
+
+    /** Leva à aba (texto ou notas) a partir do resumo do topo. */
+    protected irPara(visao: Visao): void {
+        this.visao.set(visao);
+        document.querySelector('.revisao__abas')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
     /** Corrige de novo uma redação em revisão (ex.: corrigida antes das notas). Refaz as decisões. */

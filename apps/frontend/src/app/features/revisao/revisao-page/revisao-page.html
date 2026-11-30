@@ -19,10 +19,6 @@
         <p class="revisao__meta">
             {{ atual.turma }} · {{ atual.versao === 1 ? '1ª versão' : 'Reescrita (versão ' + atual.versao + ')' }}
 
-            <span class="etiqueta" [class.etiqueta--marca-texto]="!!avisoLinhas()">
-                {{ linhas() }} {{ linhas() === 1 ? 'linha' : 'linhas'
-                }}{{ atual.modalidade === 'enem' ? ' de 30' : '' }}
-            </span>
             <span class="etiqueta" [class.etiqueta--caneta]="atual.modalidade === 'enem'">
                 {{ atual.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}
             </span>
@@ -40,49 +36,79 @@
         }
     </header>
 
-    <ol class="etapas" aria-label="O que falta fazer">
-        <li
-            class="etapas__item"
-            [class.etapas__item--feita]="atual.status === 'devolvida'"
-            [class.etapas__item--atual]="atual.status !== 'devolvida'"
-        >
-            <span class="etapas__marca" aria-hidden="true">1</span>
-            <span class="etapas__texto">
-                <span class="etapas__nome">Sua revisão</span>
-                <span class="etapas__detalhe">
+    <!-- Resumo discreto da avaliação: cada item leva à aba correspondente. -->
+    <dl class="painel" aria-label="Resumo da correção">
+        <div class="painel__item">
+            <dt>Nota</dt>
+            <dd>
+                @if (notas().length) {
+                    <button class="painel__valor" type="button" (click)="irPara('notas')">
+                        <strong>{{ formatarNota(notaExibida().valor, notaExibida().maximo) }}</strong>/{{
+                            notaExibida().maximo
+                        }}
+                    </button>
+                    <span class="painel__dica">{{ total().completo ? 'validada por você' : 'sugestão da IA' }}</span>
+                } @else {
+                    <span class="painel__dica">{{
+                        atual.status === 'aguardando-ia' ? 'depois da correção' : '—'
+                    }}</span>
+                }
+            </dd>
+        </div>
+        @if (notas().length) {
+            <div class="painel__item">
+                <dt>{{ atual.modalidade === 'enem' ? 'Competências' : 'Critérios' }}</dt>
+                <dd>
+                    <button class="painel__valor" type="button" (click)="irPara('notas')">
+                        <strong>{{ notas().length - notasFaltando() }}</strong>/{{ notas().length }}
+                    </button>
+                    <span class="painel__dica" [class.painel__dica--alerta]="notasFaltando() > 0">validadas</span>
+                </dd>
+            </div>
+        }
+        @if (atual.status === 'em-revisao' || atual.status === 'devolvida') {
+            <div class="painel__item">
+                <dt>Correções</dt>
+                <dd>
+                    <button class="painel__valor" type="button" (click)="irPara('texto')">
+                        <strong>{{ decisoes().total - decisoes().pendentes }}</strong>/{{ decisoes().total }}
+                    </button>
+                    <span class="painel__dica" [class.painel__dica--alerta]="decisoes().pendentes > 0">decididas</span>
+                </dd>
+            </div>
+        }
+        <div class="painel__item">
+            <dt>Linhas</dt>
+            <dd>
+                <span class="painel__valor"
+                    ><strong [class.painel__alerta]="!!avisoLinhas()">{{ linhas() }}</strong
+                    >{{ atual.modalidade === 'enem' ? '/30' : '' }}</span
+                >
+                <span class="painel__dica">{{ atual.modalidade === 'enem' ? 'modelo ENEM' : 'na folha' }}</span>
+            </dd>
+        </div>
+        <div class="painel__item">
+            <dt>Devolutiva</dt>
+            <dd>
+                <span class="painel__dica">
                     @switch (atual.status) {
-                        @case ('aguardando-ia') {
-                            Aguardando a correção da IA
+                        @case ('devolvida') {
+                            registrada em {{ atual.enviadaEm | date: "dd/MM 'às' HH:mm" }}
+                        }
+                        @case ('em-revisao') {
+                            depois da revisão
                         }
                         @case ('corrigindo') {
-                            A IA está corrigindo…
+                            a IA está corrigindo…
                         }
                         @default {
-                            {{ decisoes().total - decisoes().pendentes }} de {{ decisoes().total }} decididos
+                            aguardando a correção
                         }
                     }
                 </span>
-            </span>
-        </li>
-
-        <li
-            class="etapas__item"
-            [class.etapas__item--feita]="atual.status === 'devolvida'"
-            [class.etapas__item--atual]="atual.status === 'devolvida'"
-        >
-            <span class="etapas__marca" aria-hidden="true">2</span>
-            <span class="etapas__texto">
-                <span class="etapas__nome">Devolutiva do aluno</span>
-                <span class="etapas__detalhe">
-                    @if (atual.status === 'devolvida') {
-                        Registrada em {{ atual.enviadaEm | date: "dd/MM 'às' HH:mm" }}
-                    } @else {
-                        Depois da revisão
-                    }
-                </span>
-            </span>
-        </li>
-    </ol>
+            </dd>
+        </div>
+    </dl>
 
     @if (erro(); as mensagem) {
         <p class="revisao__erro" role="alert">
