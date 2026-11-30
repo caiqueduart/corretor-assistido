@@ -103,8 +103,8 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST /api/auth/login`                            | público           | `{email, senha}` → `{token, expira_em, usuario}`. Bloqueia 15 min após 5 senhas erradas                  |
 | `POST /api/auth/logout`                           | todos             | Encerra a sessão                                                                                         |
 | `GET /api/me`                                     | todos             | Usuário atual                                                                                            |
-| `GET /api/config`                                 | todos             | Critérios ativos, perfis sociolinguísticos, limiar de viés e critérios disponíveis                       |
-| `PUT /api/config`                                 | admin             | `{criterios, grupos, limiar_vies}`                                                                       |
+| `GET /api/config`                                 | todos             | Critérios ativos, perfis, limiar de viés, modalidade padrão, pesos convencionais e listas de itens       |
+| `PUT /api/config`                                 | admin             | `{criterios, grupos, limiar_vies, modalidade_padrao?, pesos_convencionais?}`                             |
 | `GET/POST /api/usuarios`                          | admin             | Lista e cria usuários `{nome, email, senha, perfil}`                                                     |
 | `PATCH /api/usuarios/{id}`                        | admin             | Altera `nome`, `perfil`, `ativo` ou `senha` (encerra as sessões do usuário)                              |
 | `GET /api/auditoria?limite=`                      | admin             | Quem fez o quê, sem conteúdo dos textos                                                                  |
@@ -119,16 +119,17 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `PATCH /api/textos/{id}/apontamentos/{aid}`       | professor         | `{decisao: "aceita" \| "recusada" \| "editada" \| null, sugestao_final}`                                 |
 | `POST /api/textos/{id}/decisoes`                  | professor         | Aceita ou recusa toda a correção                                                                         |
 | `PUT /api/textos/{id}/comentario`                 | professor         | Comentário do professor para o estudante                                                                 |
+| `PUT /api/textos/{id}/notas`                      | professor         | `{notas: [{chave, nota}]}`: valida as notas por item (ENEM `c1`..`c5`, 0 a 200; convencional, 0 a 10)    |
 | `POST /api/textos/{id}/enviar`                    | professor         | Conclui e envia a devolutiva                                                                             |
 | `GET /api/textos/{id}/devolutiva`                 | todos             | Texto corrigido, segmentos para exibir e lista para a reescrita                                          |
 | `GET /api/propostas?situacao=`                    | todos             | Propostas de redação (abertas primeiro) com a contagem por situação, e os gêneros aceitos                |
-| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, turmas, prazo}`                                                               |
+| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, turmas, prazo, modalidade}` (`enem` ou `convencional`; padrão da config)      |
 | `GET/PATCH /api/propostas/{id}`                   | todos / professor | Consultar; alterar, encerrar (`encerrada: true`) ou reabrir                                              |
 | `DELETE /api/propostas/{id}`                      | professor         | Só propostas sem redações                                                                                |
 | `GET /api/codigos?turma=`                         | professor         | Alunos com código de acesso ativo (o código não é devolvido: fica só o hash)                             |
 | `POST /api/codigos`                               | professor         | `{alunos: [{aluno_codigo, turma, grupo}], consentimento: true}` → códigos (mostrados uma única vez)      |
 | `DELETE /api/codigos/{aluno}`                     | professor         | Revoga o código do aluno                                                                                 |
-| `POST /api/aluno/acesso`                          | público (código)  | `{codigo}` → apelido, propostas abertas da turma, entregas e devolutivas                                 |
+| `POST /api/aluno/acesso`                          | público (código)  | `{codigo}` → matrícula, propostas abertas da turma, entregas e devolutivas                               |
 | `POST /api/aluno/entregas`                        | público (código)  | Texto (JSON) ou arquivo (multipart); reenviar troca o texto enquanto a correção não começou              |
 | `POST /api/aluno/devolutiva`                      | público (código)  | `{codigo, texto_id}` → devolutiva, só depois do envio pelo professor                                     |
 | `GET /api/metricas?turma=&proposta=`              | todos             | Discordância geral e por critério, equidade por perfil, ganho entre versões                              |
@@ -152,6 +153,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 - O texto do estudante vai delimitado, e as instruções mandam ignorar pedidos escritos dentro dele.
 - Erros temporários (429, 5xx, 529) são tentados de novo até 3 vezes.
 - Cada apontamento é localizado no texto pelo trecho exato. Os que não correspondem a nenhum trecho são descartados e contados em `descartados`.
+- Depois dos apontamentos, uma segunda chamada sugere as notas da modalidade (ENEM ou convencional), com justificativa, pontos a melhorar e sugestão por item. Sem a chave da API, o motor simulado estima as notas com regras simples (parágrafos, conectivos, desvios a cada 100 palavras, elementos da proposta de intervenção).
 
 **Métricas.**
 
@@ -163,7 +165,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 
 ## Base de demonstração
 
-`go run ./cmd/demo -recriar` cria `dados/demo.db` com conteúdo fictício: usuários (admin, três professores, leitura e um desativado), 30 alunos em 3 turmas, 5 propostas (aberta perto do prazo, vencida, encerrada e sem redações), mais de 50 redações em todas as situações (inclusive com falha de correção e enviadas pelo aluno), decisões que geram alerta de viés em dois perfis, códigos de acesso (`DEMO-0001` a `DEMO-0003` conhecidos) e histórico das últimas semanas. Também grava em `dados/` a lista de chamada fictícia e os códigos de todos os alunos. Suba com `DB_PATH=dados/demo.db go run ./cmd/server`.
+`go run ./cmd/demo -recriar` cria `dados/demo.db` com conteúdo fictício: usuários (admin, três professores e um desativado), 30 alunos identificados por matrícula em 3 turmas, 6 propostas nas duas modalidades (aberta perto do prazo, vencida, encerrada e sem redações), notas da IA e do professor, mais de 50 redações em todas as situações (inclusive com falha de correção e enviadas pelo aluno), decisões que geram alerta de viés em dois perfis, códigos de acesso (`DEMO-0001` a `DEMO-0003` conhecidos) e histórico das últimas semanas. Também grava em `dados/` a lista de chamada fictícia e os códigos de todos os alunos. Suba com `DB_PATH=dados/demo.db go run ./cmd/server`.
 
 ## Estrutura
 
