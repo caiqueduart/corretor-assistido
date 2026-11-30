@@ -1,7 +1,7 @@
 import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 
 import { Decisao, NovaRedacao, Redacao } from './redacao.model';
-import { RedacoesApi } from './redacoes.api';
+import { NotaValidada, RedacoesApi } from './redacoes.api';
 
 /** Estado das redações na tela. Toda escrita passa pela `RedacoesApi`. */
 @Injectable({ providedIn: 'root' })
@@ -135,6 +135,10 @@ export class RedacoesService {
 
     salvarComentario(id: string, comentario: string): Promise<void> {
         return this.executar(id, () => this.api.salvarComentario(id, comentario));
+    }
+
+    validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<void> {
+        return this.executar(id, () => this.api.validarNotasEnem(id, notas));
     }
 
     enviarDevolutiva(id: string): Promise<void> {

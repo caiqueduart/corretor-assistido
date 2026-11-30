@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { Proposta, PropostasService } from '../../core/propostas/propostas.service';
+import { GENERO_ENEM, Proposta, PropostasService } from '../../core/propostas/propostas.service';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { Icone } from '../../shared/icone/icone';
 
@@ -47,9 +47,10 @@ export class PropostaFormulario implements OnInit {
 
     protected readonly formulario = inject(NonNullableFormBuilder).group({
         tema: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(200)]],
-        genero: ['Dissertativo-argumentativo', Validators.required],
+        genero: [GENERO_ENEM, Validators.required],
         enunciado: ['', Validators.maxLength(4000)],
         prazo: [''],
+        enem: [true],
     });
 
     ngOnInit(): void {
@@ -61,8 +62,18 @@ export class PropostaFormulario implements OnInit {
                 genero: atual.genero,
                 enunciado: atual.enunciado,
                 prazo: atual.prazo ?? '',
+                enem: atual.enem,
             });
             this.turmas.set([...atual.turmas]);
+        }
+    }
+
+    /** Acompanha o gênero (ENEM ligado no dissertativo-argumentativo) até o professor escolher por conta própria. */
+    protected aoMudarGenero(): void {
+        const enem = this.formulario.controls.enem;
+
+        if (!enem.dirty) {
+            enem.setValue(this.formulario.controls.genero.value === GENERO_ENEM);
         }
     }
 
@@ -108,6 +119,7 @@ export class PropostaFormulario implements OnInit {
             enunciado: valores.enunciado.trim(),
             turmas: this.turmas(),
             prazo: valores.prazo || null,
+            enem: valores.enem,
         };
         const atual = this.proposta();
         this.salvando.set(true);

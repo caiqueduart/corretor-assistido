@@ -141,3 +141,21 @@
         }
     }
 }
+
+// Duas barras finas: a de cima é a média da IA (lápis), a de baixo a do professor (caneta).
+.comparada {
+    display: grid;
+    gap: 2px;
+    max-width: 16rem;
+    margin-bottom: 0.25rem;
+
+    &__barra {
+        height: 0.375rem;
+        border-radius: var(--radius-full);
+        background: var(--caneta);
+
+        &--ia {
+            background: var(--grafite);
+        }
+    }
+}
