@@ -3,7 +3,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 
 import { contarDecisoes } from '../../../core/redacoes/analise';
-import { Redacao, StatusRedacao, contarPalavras, formatarNota, totalNotas } from '../../../core/redacoes/redacao.model';
+import {
+    Modalidade,
+    Redacao,
+    StatusRedacao,
+    contarPalavras,
+    formatarNota,
+    notasPendentes,
+    totalNotas,
+} from '../../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../../core/ui/avisos.service';
 import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagina';
@@ -62,13 +70,6 @@ const ABAS: readonly DefinicaoAba[] = [
     },
 ];
 
-const ROTULO_STATUS: Readonly<Record<StatusRedacao, string>> = {
-    'em-revisao': 'Para revisar',
-    'aguardando-ia': 'Aguardando IA',
-    corrigindo: 'Corrigindo',
-    devolvida: 'Registrada',
-};
-
 @Component({
     selector: 'app-fila-page',
     imports: [RouterLink, DatePipe, CabecalhoPagina, Icone, Esqueleto, EstadoVazio],
@@ -82,7 +83,6 @@ export class FilaPage {
     private readonly avisos = inject(AvisosService);
 
     protected readonly abas = ABAS;
-    protected readonly rotuloStatus = ROTULO_STATUS;
     protected readonly erros = signal<Readonly<Record<string, string>>>({});
     protected readonly carregandoExemplos = signal(false);
 
@@ -91,6 +91,7 @@ export class FilaPage {
     protected readonly turma = signal('');
     /** '' = todas, 'avulsas' = sem proposta, ou o id da proposta. */
     protected readonly proposta = signal('');
+    protected readonly modalidade = signal<Modalidade | ''>('');
     protected readonly propostas = inject(PropostasService);
 
     protected readonly turmas = computed(() =>
@@ -111,12 +112,15 @@ export class FilaPage {
 
         return [...this.redacoes.redacoes()]
             .filter((r) => !turma || r.turma === turma)
+            .filter((r) => !this.modalidade() || (r.modalidade ?? 'convencional') === this.modalidade())
             .filter((r) => {
                 const proposta = this.proposta();
 
                 return !proposta || (proposta === 'avulsas' ? !r.propostaId : r.propostaId === proposta);
             })
-            .filter((r) => !termo || normalizar(`${r.aluno} ${r.titulo}`).includes(termo))
+            .filter(
+                (r) => !termo || normalizar(`${r.aluno} ${this.chamada.rotulo(r.aluno)} ${r.titulo}`).includes(termo),
+            )
             .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     });
 
@@ -135,25 +139,42 @@ export class FilaPage {
             .filter((r) => this.abaAtual().status.includes(r.status))
             .map((redacao) => {
                 const decisoes = contarDecisoes(redacao.apontamentos);
-                const total = totalNotas(redacao.notas ?? []);
+                const notas = redacao.notas ?? [];
+                const professor = totalNotas(notas);
+                const usada = professor.completo ? professor : totalNotas(notas, false);
+                const faltamNotas = notasPendentes(redacao);
+                const pendencias = [
+                    decisoes.pendentes
+                        ? `${decisoes.pendentes} ${decisoes.pendentes === 1 ? 'correção' : 'correções'}`
+                        : '',
+                    faltamNotas ? `${faltamNotas} ${faltamNotas === 1 ? 'nota' : 'notas'}` : '',
+                ].filter(Boolean);
 
                 return {
                     redacao,
-                    /** Nota final, só quando todas as notas foram validadas. */
-                    nota: total.completo ? `${formatarNota(total.valor, total.maximo)}/${total.maximo}` : null,
-                    feitas: decisoes.total - decisoes.pendentes,
-                    total: decisoes.total,
+                    /** Nota do professor quando todas foram validadas; antes, a sugestão da IA. */
+                    nota: notas.length
+                        ? {
+                              texto: `${formatarNota(usada.valor, usada.maximo)}/${usada.maximo}`,
+                              validada: professor.completo,
+                          }
+                        : null,
+                    pendencias: pendencias.length ? `Faltam ${pendencias.join(' e ')}` : 'Pronta para registrar',
+                    comecada: decisoes.total - decisoes.pendentes > 0 || faltamNotas < notas.length,
                     palavras: contarPalavras(redacao.conteudo),
                 };
             }),
     );
 
-    protected readonly temFiltro = computed(() => !!(this.busca().trim() || this.turma() || this.proposta()));
+    protected readonly temFiltro = computed(
+        () => !!(this.busca().trim() || this.turma() || this.proposta() || this.modalidade()),
+    );
 
     protected limparFiltros(): void {
         this.busca.set('');
         this.turma.set('');
         this.proposta.set('');
+        this.modalidade.set('');
     }
 
     protected async carregarExemplos(): Promise<void> {
