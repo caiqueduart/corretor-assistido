@@ -165,7 +165,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 
 ## Base de demonstração
 
-`go run ./cmd/demo -recriar` cria `dados/demo.db` com conteúdo fictício: usuários (admin, três professores e um desativado), 30 alunos identificados por matrícula em 3 turmas, 6 propostas nas duas modalidades (aberta perto do prazo, vencida, encerrada e sem redações), notas da IA e do professor, mais de 50 redações em todas as situações (inclusive com falha de correção e enviadas pelo aluno), decisões que geram alerta de viés em dois perfis, códigos de acesso (`DEMO-0001` a `DEMO-0003` conhecidos) e histórico das últimas semanas. Também grava em `dados/` a lista de chamada fictícia e os códigos de todos os alunos. Suba com `DB_PATH=dados/demo.db go run ./cmd/server`.
+`go run ./cmd/demo -recriar` cria `dados/demo.db` com conteúdo fictício: usuários (admin, três professores e um desativado), 30 alunos identificados por matrícula (9º ano na correção convencional; 3ª série A e B no modelo ENEM), 8 propostas (aberta perto do prazo, vencida, encerrada e sem redações), redações completas montadas por parágrafos conforme o nível de cada aluno (uma passa da linha 30), reescritas, notas da IA e do professor, mais de 50 redações em todas as situações (inclusive com falha de correção e enviadas pelo aluno), decisões que geram alerta de viés em dois perfis, códigos de acesso (`DEMO-0001` a `DEMO-0003` conhecidos) e histórico das últimas semanas. Também grava em `dados/` a lista de chamada fictícia e os códigos de todos os alunos. Suba com `DB_PATH=dados/demo.db go run ./cmd/server`.
 
 ## Estrutura
 

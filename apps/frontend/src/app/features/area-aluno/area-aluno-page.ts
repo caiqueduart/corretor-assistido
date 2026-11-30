@@ -5,12 +5,13 @@ import { AreaAlunoService, DevolutivaAluno, PropostaAluno } from '../../core/alu
 import { descreverPrazo } from '../../core/propostas/propostas.service';
 import { Icone } from '../../shared/icone/icone';
 import { QuadroNotas } from '../../shared/quadro-notas/quadro-notas';
+import { TextoMarcado } from '../revisao/texto-marcado/texto-marcado';
 import { EnvioAluno } from './envio-aluno';
 
 /** Área do aluno (sem login): entra com o código, envia redações e vê devolutivas. */
 @Component({
     selector: 'app-area-aluno-page',
-    imports: [RouterLink, Icone, EnvioAluno, QuadroNotas],
+    imports: [RouterLink, Icone, EnvioAluno, QuadroNotas, TextoMarcado],
     templateUrl: './area-aluno-page.html',
     styleUrl: './area-aluno-page.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

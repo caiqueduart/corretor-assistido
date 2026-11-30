@@ -1,0 +1,228 @@
+@use 'variables' as *;
+@use 'functions' as *;
+@use 'mixins' as *;
+
+/*
+ * Área de trabalho da correção: o texto fica sempre visível à esquerda; à direita, o painel
+ * com as etapas (correções, notas, recado) e, no rodapé, o que falta e o botão de registrar.
+ */
+.trabalho {
+    display: grid;
+    gap: 1rem;
+
+    @media (width >= $breakpoint-lg) {
+        grid-template-columns: minmax(0, 1fr) minmax(22rem, 27rem);
+        align-items: start;
+    }
+
+    &__folha {
+        @include folha;
+        padding: 1.25rem;
+
+        @media (width >= $breakpoint-md) {
+            padding: 2rem 2.5rem;
+        }
+    }
+
+    &__painel {
+        @include folha;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+
+        @media (width >= $breakpoint-lg) {
+            position: sticky;
+            top: 1rem;
+            max-height: calc(100dvh - 2rem);
+        }
+    }
+
+    &__conteudo {
+        flex: 1;
+        min-height: 12rem;
+        overflow-y: auto;
+    }
+
+    &__topo {
+        display: grid;
+        gap: 0.625rem;
+        padding: 1rem;
+    }
+
+    &__instrucao,
+    &__vazio,
+    &__atalhos {
+        color: var(--texto-2);
+        font-size: var(--text-sm);
+    }
+
+    &__vazio,
+    &__atalhos {
+        padding: 1rem;
+        border-top: 1px solid var(--linha);
+    }
+
+    &__atalhos kbd {
+        display: inline-block;
+        min-width: 1.25rem;
+        padding: 0 0.25rem;
+        border: 1px solid var(--linha-forte);
+        border-radius: var(--radius-sm);
+        font-family: inherit;
+        font-size: var(--text-xs);
+        text-align: center;
+    }
+
+    &__lote {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    &__rotulo {
+        font-weight: var(--weight-semibold);
+    }
+
+    &__recado {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        font-family: var(--fonte-texto);
+        font-size: pxToRem(16px);
+        line-height: 1.6;
+        resize: vertical;
+
+        &:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+        }
+    }
+
+    /* O painel de notas fica embutido: sem a moldura própria. */
+    &__notas {
+        padding: 1rem;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    &__rodape {
+        display: grid;
+        gap: 0.625rem;
+        padding: 0.875rem 1rem;
+        border-top: 1px solid var(--linha);
+        background: var(--surface-muted);
+    }
+
+    &__progresso {
+        color: var(--warning);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-medium);
+
+        &--pronto {
+            color: var(--success);
+        }
+
+        strong {
+            color: var(--texto);
+        }
+    }
+
+    &__acoes {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+    }
+}
+
+/* Etapas numeradas no topo do painel; viram ✓ quando concluídas. */
+.etapas {
+    display: flex;
+    border-bottom: 1px solid var(--linha);
+
+    &__aba {
+        position: relative;
+        display: inline-flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 0.375rem;
+        height: 3rem;
+        padding: 0 0.5rem;
+        border: 0;
+        background: transparent;
+        color: var(--texto-2);
+        font-size: var(--text-sm);
+        font-weight: var(--weight-medium);
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--texto);
+        }
+
+        &[aria-selected='true'] {
+            color: var(--texto);
+            font-weight: var(--weight-semibold);
+
+            &::after {
+                content: '';
+                position: absolute;
+                right: 0.75rem;
+                bottom: -1px;
+                left: 0.75rem;
+                height: 2px;
+                border-radius: 2px;
+                background: var(--primary);
+            }
+        }
+    }
+
+    &__marca {
+        display: inline-grid;
+        place-items: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        border-radius: 50%;
+        background: var(--grafite-suave);
+        font-size: 0.6875rem;
+        font-weight: var(--weight-semibold);
+
+        &--feita {
+            background: var(--success);
+            color: var(--on-primary);
+        }
+    }
+
+    &__contador {
+        min-width: 1.125rem;
+        padding: 0 0.3rem;
+        border-radius: var(--radius-full);
+        background: var(--warning-soft);
+        color: var(--warning);
+        font-size: 0.6875rem;
+        line-height: 1.125rem;
+    }
+}
+
+/* Prévia da devolutiva no lugar da área de trabalho. */
+.previa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--raio);
+    background: var(--primary-soft);
+
+    &__aviso {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--primary-soft-text);
+        font-size: var(--text-sm);
+    }
+}

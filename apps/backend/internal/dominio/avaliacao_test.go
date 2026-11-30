@@ -6,12 +6,20 @@ import (
 )
 
 func TestContarLinhas(t *testing.T) {
-	paragrafo := strings.Repeat("a", 140) // duas linhas da folha
+	// 20 palavras de 6 letras + espaço = 139 caracteres: 7 palavras cabem em 70 (7×6+6 = 48; 10 → 69).
+	paragrafo := strings.TrimSpace(strings.Repeat("abcdef ", 20))
+	if n := ContarLinhas(paragrafo); n != 2 {
+		t.Fatalf("parágrafo: %d linhas", n)
+	}
 	if n := ContarLinhas(paragrafo + "\n\n" + paragrafo + "\nCurto."); n != 5 {
 		t.Fatalf("linhas: %d", n)
 	}
-	if ContarLinhas("") != 0 {
+	if ContarLinhas("") != 0 || ContarLinhas("\n \n") != 0 {
 		t.Fatal("texto vazio tem linhas")
+	}
+	l := QuebrarLinhas("Olá mundo\nsegunda")
+	if len(l) != 2 || l[0] != [2]int{0, 9} || l[1] != [2]int{10, 17} {
+		t.Fatalf("posições: %v", l)
 	}
 }
 

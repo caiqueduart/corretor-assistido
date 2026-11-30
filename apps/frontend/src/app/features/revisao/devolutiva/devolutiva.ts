@@ -1,14 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { apontamentosDaDevolutiva } from '../../../core/redacoes/analise';
-import { Redacao, modalidadeDasNotas, textoFinal, totalNotas } from '../../../core/redacoes/redacao.model';
-import { QuadroNotas } from '../../../shared/quadro-notas/quadro-notas';
+import {
+    Redacao,
+    formatarNota,
+    modalidadeDasNotas,
+    textoFinal,
+    totalNotas,
+} from '../../../core/redacoes/redacao.model';
 import { TextoMarcado } from '../texto-marcado/texto-marcado';
 
 /** O que o aluno recebe: só as correções validadas e o recado do professor. */
 @Component({
     selector: 'app-devolutiva',
-    imports: [TextoMarcado, QuadroNotas],
+    imports: [TextoMarcado],
     templateUrl: './devolutiva.html',
     styleUrl: './devolutiva.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,5 +34,9 @@ export class Devolutiva {
     protected readonly enem = computed(() => modalidadeDasNotas(this.redacao().notas ?? []) === 'enem');
     protected readonly notasFaltando = computed(() => (this.redacao().notas ?? []).length - this.notas().length);
 
+    /** Itens com algo a melhorar ou sugestão, para a reescrita. */
+    protected readonly melhorias = computed(() => this.notas().filter((n) => n.melhorar || n.sugestao));
+
     protected readonly textoFinal = textoFinal;
+    protected readonly formatar = formatarNota;
 }

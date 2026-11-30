@@ -33,7 +33,7 @@
                         </div>
                     }
                     <p class="area__rotulo">Seu texto com as correções</p>
-                    <p class="area__texto">{{ atual.textoCorrigido }}</p>
+                    <app-texto-marcado class="area__texto" [conteudo]="atual.textoCorrigido" [apontamentos]="[]" />
                 </article>
 
                 @if (atual.avaliacao; as avaliacao) {

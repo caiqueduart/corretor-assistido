@@ -39,13 +39,6 @@ var usuariosDemo = []usuarioDemo{
 	{"Bruno Oliveira", "bruno@escola.exemplo", "senha-professor-4", dominio.PerfilProfessor, false},
 }
 
-// Códigos conhecidos para demonstrar a Área do aluno.
-var codigosDemo = map[string]string{
-	"2026091009": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
-	"2026091006": "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
-	"2026081001": "DEMO-0003", // 8º A, tem devolutivas para ver
-}
-
 // Situações de uma redação na demonstração.
 const (
 	pendente  = "pendente"
@@ -174,9 +167,9 @@ func (d *demo) configurar() error {
 		"criterios="+strings.Join(d.cfg.Criterios, ",")+" limiar=15")
 }
 
-// professorDa: Paula cuida do 8º ano e João do 9º.
+// professorDa: Paula cuida do 9º ano (correção convencional) e João do ensino médio (ENEM).
 func (d *demo) professorDa(turma string) dominio.Usuario {
-	if strings.HasPrefix(turma, "9") {
+	if strings.HasPrefix(turma, "3") {
 		return d.usuarios["joao@escola.exemplo"]
 	}
 	return d.usuarios["professor@escola.exemplo"]
@@ -196,24 +189,14 @@ func (d *demo) criarConteudo() error {
 	if err := d.gerarCodigos(); err != nil {
 		return err
 	}
-	// Situações das entregas de cada proposta (na ordem dos alunos da turma).
-	planos := [][]string{
-		{devolvida, devolvida, parcial, quase, nova, pendente + "-aluno", falhou, pendente}, // mobilidade (9º A): 2 sem entrega
-		{devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, parcial, quase, nova, nova,
-			pendente + "-aluno", pendente + "-aluno", pendente, pendente}, // memória (8º A e B): 6 sem entrega
-		{devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, parcial, nova, pendente}, // celular (9º A, vencida)
-		{devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida,
-			devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida}, // carta (encerrada)
-		nil, // festa: sem redações ainda
-		{devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, devolvida, quase}, // desinformação (encerrada, ENEM)
-	}
-	for i, p := range propostasDemo {
+	for _, p := range propostasDemo {
 		criada := d.em(p.criadaHa, 9, 0)
 		autor := d.professorDa(p.turmas[0])
 		prazo := d.agora.AddDate(0, 0, p.prazoDias).Format(time.DateOnly)
+		modalidade := modalidadeDe(p.enem)
 		d.relogio(criada)
 		proposta, err := d.st.CriarProposta(d.ctx, dominio.Proposta{
-			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Modalidade: modalidadeDe(p.enem),
+			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Modalidade: modalidade,
 		})
 		if err != nil {
 			return err
@@ -222,18 +205,24 @@ func (d *demo) criarConteudo() error {
 			return err
 		}
 		alunos := alunosDa(p.turmas)
-		// Na mobilidade, quem tem o código DEMO-0001 ainda não entregou.
-		// Na desinformação (ENEM, encerrada), ele já tem a devolutiva com as notas.
-		switch i {
-		case 0:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
-		case len(propostasDemo) - 1:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
-			alunos = append(alunos[len(alunos)-1:], alunos[:len(alunos)-1]...)
-		}
-		for j, situacao := range planos[i] {
-			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, modalidadeDe(p.enem)); err != nil {
+		reescritas := p.reescritas
+		for j, situacao := range p.plano {
+			r := redacaoDemo{aluno: alunos[j], tema: p.tema, blocos: p.blocos, situacao: situacao, desde: criada, propostaID: &proposta.ID,
+				modalidade: modalidade, excedente: p.excedente, alunoExcedente: p.alunoExcedente}
+			v1, err := d.criarRedacao(r)
+			if err != nil {
 				return err
+			}
+			// Alguns alunos reescrevem depois da devolutiva: a 2ª versão sai melhor.
+			if situacao == devolvida && reescritas > 0 {
+				reescritas--
+				r.situacao, r.origem, r.desde = devolvida, &v1, *v1.EnviadoEm
+				if reescritas == 0 {
+					r.situacao = nova
+				}
+				if _, err := d.criarRedacao(r); err != nil {
+					return err
+				}
 			}
 		}
 		if p.encerrada {
@@ -249,17 +238,19 @@ func (d *demo) criarConteudo() error {
 		}
 		d.contagem["propostas"]++
 	}
-	// Redações avulsas (sem proposta).
+	// Redações avulsas (sem proposta), na correção convencional.
 	avulsas := []struct {
 		aluno    string
 		situacao string
 		dias     int
 	}{
-		{"2026082001", devolvida, 18}, {"2026091001", devolvida, 14}, {"2026082003", parcial, 4},
-		{"2026091008", nova, 2}, {"2026082002", pendente, 1},
+		{"2026091003", devolvida, 18}, {"2026091006", devolvida, 14}, {"2026091008", parcial, 4},
+		{"2026091010", nova, 2}, {"2026091005", pendente, 1},
 	}
 	for _, a := range avulsas {
-		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, dominio.ModalidadeConvencional); err != nil {
+		r := redacaoDemo{aluno: buscarAluno(a.aluno), tema: temaAvulsas, blocos: blocosAvulsas, situacao: a.situacao,
+			desde: d.em(a.dias, 10, 0), modalidade: dominio.ModalidadeConvencional}
+		if _, err := d.criarRedacao(r); err != nil {
 			return err
 		}
 	}
@@ -271,16 +262,6 @@ func (d *demo) criarConteudo() error {
 		}
 	}
 	return nil
-}
-
-func ordenarSemEntregaPorUltimo(alunos []alunoDemo, matricula string) []alunoDemo {
-	out := slices.Clone(alunos)
-	i := slices.IndexFunc(out, func(a alunoDemo) bool { return a.matricula == matricula })
-	if i >= 0 {
-		a := out[i]
-		out = append(slices.Delete(out, i, i+1), a)
-	}
-	return out
 }
 
 func buscarAluno(matricula string) alunoDemo {
@@ -312,28 +293,24 @@ func modalidadeDe(enem bool) string {
 	return dominio.ModalidadeConvencional
 }
 
-// montarTexto sorteia frases: 6 em dois parágrafos, ou 12 a 16 em quatro nas redações do ENEM
-// (a maioria entre 20 e 30 linhas da folha; algumas ficam curtas, para o aviso aparecer).
-func (d *demo) montarTexto(frases []string, enem bool) string {
-	n, por := 6, 3
-	if enem {
-		n = 16
-		if d.rnd.IntN(4) == 0 {
-			n = 12
-		}
-		n = min(n, len(frases)/4*4)
-		por = n / 4
+// montarTexto escolhe, para cada parte do texto, a versão do nível do aluno; às vezes uma
+// parte sai um nível acima ou abaixo, para os textos variarem. A reescrita sai um nível melhor.
+func (d *demo) montarTexto(blocos [][]string, nivel int, reescrita bool) string {
+	if reescrita {
+		nivel--
 	}
-	ordem := d.rnd.Perm(len(frases))[:n]
-	var paragrafos []string
-	for i := 0; i < n; i += por {
-		var partes []string
-		for _, j := range ordem[i : i+por] {
-			partes = append(partes, frases[j])
+	partes := make([]string, len(blocos))
+	for i, versoes := range blocos {
+		n := nivel
+		switch r := d.rnd.Float64(); {
+		case r < 0.15:
+			n--
+		case r < 0.30:
+			n++
 		}
-		paragrafos = append(paragrafos, strings.Join(partes, " "))
+		partes[i] = versoes[min(max(n, 0), len(versoes)-1)]
 	}
-	return strings.Join(paragrafos, "\n\n")
+	return strings.Join(partes, "\n\n")
 }
 
 // validarNota simula o professor: na maioria das vezes concorda com a IA, às vezes ajusta
@@ -375,19 +352,40 @@ func (d *demo) entre(a, b time.Time) time.Time {
 	return a.Add(time.Duration(d.rnd.Int64N(int64(b.Sub(a)))))
 }
 
-func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situacao string, desde time.Time, propostaID *string, modalidade string) error {
-	enem := modalidade == dominio.ModalidadeEnem
+// redacaoDemo descreve uma entrega a criar; com origem, é a reescrita (2ª versão) daquele texto.
+type redacaoDemo struct {
+	aluno      alunoDemo
+	tema       string
+	blocos     [][]string
+	situacao   string
+	desde      time.Time
+	propostaID *string
+	modalidade string
+	origem     *dominio.Texto
+	// excedente: parágrafo a mais que só alunoExcedente escreve (o texto passa das 30 linhas).
+	excedente, alunoExcedente string
+}
+
+func (d *demo) criarRedacao(r redacaoDemo) (dominio.Texto, error) {
+	aluno, tema, situacao, propostaID, modalidade := r.aluno, r.tema, r.situacao, r.propostaID, r.modalidade
 	prof := d.professorDa(aluno.turma)
 	doAluno := strings.HasSuffix(situacao, "-aluno")
 	situacao = strings.TrimSuffix(situacao, "-aluno")
-	criada := d.entre(desde.Add(2*time.Hour), d.agora.Add(-3*time.Hour))
-	conteudo := d.montarTexto(frases, enem)
+	criada := d.entre(r.desde.Add(2*time.Hour), d.agora.Add(-3*time.Hour))
+	conteudo := d.montarTexto(r.blocos, aluno.nivel, r.origem != nil)
+	if r.excedente != "" && aluno.matricula == r.alunoExcedente && r.origem == nil {
+		conteudo += "\n\n" + r.excedente // passa da linha 30, para mostrar o fim da folha
+	}
 
 	t := dominio.Texto{
 		AlunoCodigo: aluno.matricula, Turma: aluno.turma, Grupo: aluno.grupo,
 		Titulo: tema, Conteudo: conteudo, Versao: 1, Status: dominio.StatusPendente,
 		Consentimento: true, CriadoPor: &prof.ID, CriadoEm: criada, AtualizadoEm: criada,
 		PropostaID: propostaID, Origem: dominio.OrigemProfessor,
+	}
+	if r.origem != nil {
+		t.Versao, t.OrigemID = 2, &r.origem.ID
+		d.contagem["reescritas"]++
 	}
 	if doAluno {
 		t.CriadoPor, t.Origem = nil, dominio.OrigemAluno
@@ -400,7 +398,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 	if situacao != pendente && situacao != falhou {
 		res, err := corretor.Executar(d.ctx, corretor.Simulado{}, conteudo, d.cfg.Criterios)
 		if err != nil {
-			return err
+			return t, err
 		}
 		avaliado = d.entre(criada.Add(5*time.Minute), criada.Add(3*time.Hour))
 		enviado = d.entre(avaliado.Add(time.Hour), avaliado.Add(48*time.Hour))
@@ -429,7 +427,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 		}
 		notas, err := corretor.Avaliar(d.ctx, corretor.Simulado{}, pedido, d.cfg.PesosConvencionais)
 		if err != nil {
-			return err
+			return t, err
 		}
 		validadas := map[string]int{nova: 0, parcial: 2, quase: len(notas) - 1, devolvida: len(notas)}[situacao]
 		for i := range notas[:validadas] {
@@ -447,26 +445,26 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 
 	t, err := d.st.CriarTexto(d.ctx, t)
 	if err != nil {
-		return err
+		return t, err
 	}
 	d.contagem[situacao]++
 	if doAluno {
 		d.contagem["enviadas pelo aluno"]++
 		if err := d.auditar(criada, nil, "entrega_aluno", "texto", t.ID, "proposta="+*propostaID); err != nil {
-			return err
+			return t, err
 		}
-	} else if err := d.auditar(criada, &prof, "criar_texto", "texto", t.ID, "versao=1 origem=docx"); err != nil {
-		return err
+	} else if err := d.auditar(criada, &prof, "criar_texto", "texto", t.ID, fmt.Sprintf("versao=%d origem=docx", t.Versao)); err != nil {
+		return t, err
 	}
 	if t.AvaliadoEm != nil {
 		if err := d.auditar(avaliado, &prof, "corrigir", "texto", t.ID, fmt.Sprintf("motor=simulado apontamentos=%d", len(t.Apontamentos))); err != nil {
-			return err
+			return t, err
 		}
 	}
 	if t.EnviadoEm != nil {
-		return d.auditar(enviado, &prof, "enviar_devolutiva", "texto", t.ID, "")
+		return t, d.auditar(enviado, &prof, "enviar_devolutiva", "texto", t.ID, "")
 	}
-	return nil
+	return t, nil
 }
 
 // gerarCodigos dá código de acesso a todos os alunos (os DEMO-000x são conhecidos).
@@ -531,6 +529,7 @@ func (d *demo) resumo(pasta string) error {
 	fmt.Printf("  Redações: %d devolvidas, %d em revisão, %d aguardando a IA (%d com falha), %d enviadas pelo aluno\n",
 		d.contagem[devolvida], d.contagem[nova]+d.contagem[parcial]+d.contagem[quase], d.contagem[pendente]+d.contagem[falhou],
 		d.contagem[falhou], d.contagem["enviadas pelo aluno"])
+	fmt.Printf("  Reescritas (2ª versão): %d\n", d.contagem["reescritas"])
 	fmt.Printf("  Notas sugeridas: %d redações no modelo ENEM e %d na correção convencional\n", d.contagem["notas enem"], d.contagem["notas convencional"])
 	fmt.Println("\nContas (e-mail / senha):")
 	for _, u := range usuariosDemo {
@@ -541,7 +540,13 @@ func (d *demo) resumo(pasta string) error {
 		fmt.Printf("  %-9s %-26s %s%s\n", u.perfil, u.email, u.senha, situacao)
 	}
 	fmt.Println("\nÁrea do aluno (/aluno):")
-	for matricula, codigo := range map[string]string{"2026091009": codigosDemo["2026091009"], "2026091006": codigosDemo["2026091006"], "2026081001": codigosDemo["2026081001"]} {
+	conhecidos := make([]string, 0, len(codigosDemo))
+	for matricula := range codigosDemo {
+		conhecidos = append(conhecidos, matricula)
+	}
+	slices.SortFunc(conhecidos, func(a, b string) int { return strings.Compare(codigosDemo[a], codigosDemo[b]) })
+	for _, matricula := range conhecidos {
+		codigo := codigosDemo[matricula]
 		fmt.Printf("  %s  %s\n", codigo, matricula)
 	}
 	fmt.Printf("\nLista de chamada fictícia: %s (importe em Alunos › Importar cópia)\n", arqLista)

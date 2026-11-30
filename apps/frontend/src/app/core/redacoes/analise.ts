@@ -1,4 +1,4 @@
-import { Apontamento, Redacao, contarPalavras, foiValidado, textoFinal } from './redacao.model';
+import { Apontamento, Redacao, contarPalavras, foiValidado, quebrarLinhas, textoFinal } from './redacao.model';
 
 export type Trecho =
     | { readonly tipo: 'texto'; readonly texto: string }
@@ -23,6 +23,54 @@ export function segmentar(conteudo: string, apontamentos: readonly Apontamento[]
     }
 
     return trechos;
+}
+
+export interface LinhaFolha {
+    /** 1, 2, 3... como na folha de redação. */
+    readonly numero: number;
+    readonly trechos: readonly Trecho[];
+}
+
+/**
+ * Distribui os trechos pelas linhas da folha. Um apontamento fica inteiro na linha em que começa;
+ * os espaços e quebras entre linhas saem (cada linha é desenhada separada).
+ */
+export function linhasDaFolha(conteudo: string, apontamentos: readonly Apontamento[]): LinhaFolha[] {
+    const linhas = quebrarLinhas(conteudo);
+    const trechosPorLinha: Trecho[][] = linhas.map(() => []);
+    const linhaDe = (posicao: number) => {
+        let indice = 0;
+
+        while (indice + 1 < linhas.length && linhas[indice + 1].inicio <= posicao) {
+            indice++;
+        }
+
+        return indice;
+    };
+    let posicao = 0;
+
+    for (const trecho of segmentar(conteudo, apontamentos)) {
+        if (trecho.tipo === 'apontamento') {
+            trechosPorLinha[linhaDe(trecho.apontamento.inicio)]?.push(trecho);
+            posicao = trecho.apontamento.fim;
+            continue;
+        }
+
+        const fim = posicao + trecho.texto.length;
+
+        linhas.forEach((linha, indice) => {
+            const de = Math.max(posicao, linha.inicio);
+            const ate = Math.min(fim, linha.fim);
+
+            if (ate > de) {
+                trechosPorLinha[indice].push({ tipo: 'texto', texto: conteudo.slice(de, ate) });
+            }
+        });
+
+        posicao = fim;
+    }
+
+    return trechosPorLinha.map((trechos, indice) => ({ numero: indice + 1, trechos }));
 }
 
 /** O que o estudante recebe: só os apontamentos validados pelo professor. */

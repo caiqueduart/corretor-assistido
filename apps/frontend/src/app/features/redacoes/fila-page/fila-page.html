@@ -1,7 +1,9 @@
-<app-cabecalho-pagina
-    titulo="Redações"
-    descricao="Importe as redações, valide a correção da IA e registre a devolutiva de cada aluno."
-/>
+<app-cabecalho-pagina titulo="Redações" descricao="Acompanhe cada redação da importação à devolutiva.">
+    <a class="botao botao--primario" routerLink="/redacoes/nova">
+        <app-icone nome="importar" />
+        Importar redação
+    </a>
+</app-cabecalho-pagina>
 
 @if (redacoes.erroCarga(); as mensagem) {
     <div class="aviso aviso--erro fila__erro-carga" role="alert">
@@ -29,11 +31,12 @@
         </app-estado-vazio>
     </div>
 } @else {
-    <section class="cartao fila">
-        <div class="fila__abas" role="tablist" aria-label="Situação das redações">
+    <section class="fila">
+        <!-- Situação: um seletor só, com a contagem de cada uma. -->
+        <div class="fila__situacoes" role="tablist" aria-label="Situação das redações">
             @for (definicao of abas; track definicao.id) {
                 <button
-                    class="fila__aba"
+                    class="fila__situacao"
                     type="button"
                     role="tab"
                     [id]="'aba-' + definicao.id"
@@ -50,10 +53,11 @@
         <div class="fila__filtros">
             <div class="campo fila__busca">
                 <label class="visualmente-oculto" for="fila-busca">Buscar por aluno ou título</label>
+                <app-icone class="fila__lupa" nome="buscar" />
                 <input
                     id="fila-busca"
                     type="search"
-                    placeholder="Buscar por aluno ou título"
+                    placeholder="Buscar por matrícula, nome ou título"
                     [value]="busca()"
                     (input)="busca.set($any($event.target).value)"
                 />
@@ -70,6 +74,18 @@
                     </select>
                 </div>
             }
+            <div class="campo">
+                <label class="visualmente-oculto" for="fila-modalidade">Modalidade</label>
+                <select
+                    id="fila-modalidade"
+                    [value]="modalidade()"
+                    (change)="modalidade.set($any($event.target).value)"
+                >
+                    <option value="">ENEM e convencional</option>
+                    <option value="enem">Modelo ENEM</option>
+                    <option value="convencional">Convencional</option>
+                </select>
+            </div>
             @if (turmas().length > 1) {
                 <div class="campo">
                     <label class="visualmente-oculto" for="fila-turma">Turma</label>
@@ -81,124 +97,153 @@
                     </select>
                 </div>
             }
+            @if (temFiltro()) {
+                <button class="botao botao--discreto botao--pequeno" type="button" (click)="limparFiltros()">
+                    Limpar filtros
+                </button>
+            }
         </div>
 
         <div id="fila-lista" role="tabpanel" [attr.aria-labelledby]="'aba-' + aba()">
             @if (itens().length) {
-                <ul class="lista" role="list">
-                    @for (item of itens(); track item.redacao.id) {
-                        @let redacao = item.redacao;
-
-                        <li class="lista__item fila__item">
-                            <span class="lista__textos">
-                                <a class="lista__titulo fila__abrir" [routerLink]="['/redacoes', redacao.id]">
-                                    {{ chamada.rotulo(redacao.aluno) }}
-                                    <span class="fila__titulo">· {{ redacao.titulo }}</span>
-                                </a>
-                                <span class="fila__meta">
-                                    {{ redacao.turma }} · {{ redacao.versao === 1 ? '1ª versão' : 'Reescrita' }}
-                                    @if (propostas.proposta(redacao.propostaId); as daProposta) {
-                                        · {{ daProposta.tema }}
-                                    }
-                                    @if (aba() === 'todas') {
-                                        <span class="etiqueta">{{ rotuloStatus[redacao.status] }}</span>
-                                    }
-                                    @if (redacao.modalidade === 'enem') {
-                                        <span class="etiqueta etiqueta--caneta">ENEM</span>
-                                    }
-                                    @if (redacao.exemplo) {
-                                        <span class="etiqueta">Exemplo</span>
-                                    }
-                                    @if (redacao.origem === 'aluno') {
-                                        <span class="etiqueta etiqueta--caneta">Enviada pelo aluno</span>
-                                    }
-                                </span>
-
-                                @if (redacao.status === 'em-revisao') {
-                                    <span class="fila__progresso">
-                                        <span class="progresso" aria-hidden="true">
-                                            <span
-                                                class="progresso__barra"
-                                                [style.width.%]="item.total ? (100 * item.feitas) / item.total : 100"
-                                            ></span>
+                <div class="tabela-folha fila__tabela">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Aluno</th>
+                                <th scope="col">Redação</th>
+                                <th scope="col">Situação</th>
+                                <th scope="col" class="fila__numero">Nota</th>
+                                <th scope="col"><span class="visualmente-oculto">Ação</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (item of itens(); track item.redacao.id) {
+                                @let redacao = item.redacao;
+                                <tr>
+                                    <th scope="row">
+                                        <a class="fila__aluno" [routerLink]="['/redacoes', redacao.id]">
+                                            {{ chamada.rotulo(redacao.aluno) }}
+                                        </a>
+                                        <span class="fila__sub">{{ redacao.turma }}</span>
+                                    </th>
+                                    <td>
+                                        <span class="fila__redacao">{{ redacao.titulo }}</span>
+                                        <span class="fila__sub">
+                                            {{ redacao.modalidade === 'enem' ? 'ENEM' : 'Convencional' }}
+                                            @if (redacao.versao > 1) {
+                                                · Reescrita
+                                            }
+                                            @if (redacao.origem === 'aluno') {
+                                                · Enviada pelo aluno
+                                            }
+                                            @if (redacao.exemplo) {
+                                                · Exemplo
+                                            }
+                                            · {{ redacao.criadaEm | date: 'dd/MM' }}
                                         </span>
-                                        <span class="lista__detalhe"
-                                            >{{ item.feitas }} de {{ item.total }} decididos</span
-                                        >
-                                    </span>
-                                } @else if (redacao.status === 'devolvida') {
-                                    <span class="lista__detalhe">
-                                        @if (item.nota) {
-                                            <strong class="fila__nota">Nota {{ item.nota }}</strong> ·
+                                    </td>
+                                    <td>
+                                        @switch (redacao.status) {
+                                            @case ('em-revisao') {
+                                                <span class="fila__estado fila__estado--revisar">Para revisar</span>
+                                                <span class="fila__sub">{{ item.pendencias }}</span>
+                                            }
+                                            @case ('corrigindo') {
+                                                <span class="fila__estado" role="status">
+                                                    <span class="fila__giro" aria-hidden="true"></span>
+                                                    Corrigindo…
+                                                </span>
+                                            }
+                                            @case ('aguardando-ia') {
+                                                <span class="fila__estado">Aguardando a IA</span>
+                                                @if (erros()[redacao.id] || redacao.erroCorrecao; as erro) {
+                                                    <span class="fila__erro" role="alert">
+                                                        <app-icone nome="alerta" />
+                                                        {{ erro }}
+                                                    </span>
+                                                } @else {
+                                                    <span class="fila__sub">{{ item.palavras }} palavras</span>
+                                                }
+                                            }
+                                            @default {
+                                                <span class="fila__estado fila__estado--registrada">Registrada</span>
+                                                <span class="fila__sub">{{ redacao.enviadaEm | date: 'dd/MM' }}</span>
+                                            }
                                         }
-                                        Registrada em {{ redacao.enviadaEm | date: "dd/MM 'às' HH:mm" }}
-                                    </span>
-                                } @else {
-                                    <span class="lista__detalhe">{{ item.palavras }} palavras</span>
-                                }
-
-                                @if (erros()[redacao.id] || redacao.erroCorrecao; as erro) {
-                                    <span class="fila__erro" role="alert">
-                                        <app-icone nome="alerta" />
-                                        {{ erro }}
-                                    </span>
-                                }
-                            </span>
-
-                            @switch (redacao.status) {
-                                @case ('em-revisao') {
-                                    <a
-                                        class="botao botao--primario botao--pequeno"
-                                        [routerLink]="['/redacoes', redacao.id]"
-                                    >
-                                        {{ item.feitas ? 'Continuar' : 'Revisar' }}
-                                        <span class="visualmente-oculto">{{ redacao.aluno }}</span>
-                                    </a>
-                                }
-                                @case ('corrigindo') {
-                                    <span class="fila__corrigindo" role="status">
-                                        <span class="fila__giro" aria-hidden="true"></span>
-                                        Corrigindo…
-                                    </span>
-                                }
-                                @case ('aguardando-ia') {
-                                    <button class="botao botao--pequeno" type="button" (click)="corrigir(redacao)">
-                                        <app-icone nome="lapis" />
-                                        {{ redacao.erroCorrecao ? 'Tentar de novo' : 'Corrigir com IA' }}
-                                        <span class="visualmente-oculto">{{ redacao.aluno }}</span>
-                                    </button>
-                                }
-                                @default {
-                                    <a
-                                        class="botao botao--discreto botao--pequeno"
-                                        [routerLink]="['/redacoes', redacao.id]"
-                                    >
-                                        Ver devolutiva
-                                        <span class="visualmente-oculto">{{ redacao.aluno }}</span>
-                                    </a>
-                                }
+                                    </td>
+                                    <td class="fila__numero">
+                                        @if (item.nota; as nota) {
+                                            <strong [class.fila__sugerida]="!nota.validada">{{ nota.texto }}</strong>
+                                            <span class="fila__sub">{{ nota.validada ? '' : 'sugestão da IA' }}</span>
+                                        } @else {
+                                            <span class="fila__sub">—</span>
+                                        }
+                                    </td>
+                                    <td class="fila__acao">
+                                        @switch (redacao.status) {
+                                            @case ('em-revisao') {
+                                                <a
+                                                    class="botao botao--primario botao--pequeno"
+                                                    [routerLink]="['/redacoes', redacao.id]"
+                                                >
+                                                    {{ item.comecada ? 'Continuar' : 'Revisar' }}
+                                                    <span class="visualmente-oculto">{{ redacao.aluno }}</span>
+                                                </a>
+                                            }
+                                            @case ('aguardando-ia') {
+                                                <button
+                                                    class="botao botao--pequeno"
+                                                    type="button"
+                                                    (click)="corrigir(redacao)"
+                                                >
+                                                    <app-icone nome="lapis" />
+                                                    {{ redacao.erroCorrecao ? 'Tentar de novo' : 'Corrigir com IA' }}
+                                                    <span class="visualmente-oculto">{{ redacao.aluno }}</span>
+                                                </button>
+                                            }
+                                            @case ('devolvida') {
+                                                <a
+                                                    class="botao botao--discreto botao--pequeno"
+                                                    [routerLink]="['/redacoes', redacao.id]"
+                                                >
+                                                    Ver devolutiva
+                                                    <span class="visualmente-oculto">{{ redacao.aluno }}</span>
+                                                </a>
+                                            }
+                                        }
+                                    </td>
+                                </tr>
                             }
-                        </li>
-                    }
-                </ul>
+                        </tbody>
+                    </table>
+                </div>
             } @else if (temFiltro()) {
-                <app-estado-vazio
-                    icone="buscar"
-                    titulo="Nada encontrado"
-                    texto="Nenhuma redação desta aba com esses filtros."
-                >
-                    <button class="botao botao--pequeno" type="button" (click)="limparFiltros()">Limpar filtros</button>
-                </app-estado-vazio>
+                <div class="cartao">
+                    <app-estado-vazio
+                        icone="buscar"
+                        titulo="Nada encontrado"
+                        texto="Nenhuma redação nesta situação com esses filtros."
+                    >
+                        <button class="botao botao--pequeno" type="button" (click)="limparFiltros()">
+                            Limpar filtros
+                        </button>
+                    </app-estado-vazio>
+                </div>
             } @else {
-                <app-estado-vazio
-                    [icone]="abaAtual().vazio.icone"
-                    [titulo]="abaAtual().vazio.titulo"
-                    [texto]="abaAtual().vazio.texto"
-                >
-                    @if (aba() === 'aguardando') {
-                        <a class="botao botao--primario botao--pequeno" routerLink="/redacoes/nova">Importar redação</a>
-                    }
-                </app-estado-vazio>
+                <div class="cartao">
+                    <app-estado-vazio
+                        [icone]="abaAtual().vazio.icone"
+                        [titulo]="abaAtual().vazio.titulo"
+                        [texto]="abaAtual().vazio.texto"
+                    >
+                        @if (aba() === 'aguardando') {
+                            <a class="botao botao--primario botao--pequeno" routerLink="/redacoes/nova"
+                                >Importar redação</a
+                            >
+                        }
+                    </app-estado-vazio>
+                </div>
             }
         </div>
     </section>

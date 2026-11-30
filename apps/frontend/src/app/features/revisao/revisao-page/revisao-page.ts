@@ -14,7 +14,14 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { apontamentosDaDevolutiva, contarDecisoes } from '../../../core/redacoes/analise';
-import { avisoLinhas, formatarNota, notasPendentes, totalNotas } from '../../../core/redacoes/redacao.model';
+import {
+    avisoLinhas,
+    contarLinhas,
+    formatarNota,
+    LINHAS_ENEM,
+    notasPendentes,
+    totalNotas,
+} from '../../../core/redacoes/redacao.model';
 import { NotaValidada } from '../../../core/redacoes/redacoes.api';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../../core/ui/avisos.service';
@@ -26,13 +33,14 @@ import { TextoMarcado } from '../texto-marcado/texto-marcado';
 import { Esqueleto } from '../../../shared/esqueleto/esqueleto';
 import { NotasAvaliacao } from '../notas-avaliacao/notas-avaliacao';
 
-type Visao = 'texto' | 'notas' | 'devolutiva';
+/** Etapas do painel de correção. */
+type Visao = 'texto' | 'notas' | 'recado';
 
 @Component({
     selector: 'app-revisao-page',
     imports: [RouterLink, DatePipe, Icone, TextoMarcado, ApontamentoItem, Devolutiva, Esqueleto, NotasAvaliacao],
     templateUrl: './revisao-page.html',
-    styleUrls: ['./revisao-page.scss', './mesa.scss'],
+    styleUrls: ['./revisao-page.scss', './mesa.scss', './trabalho.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '(document:keydown)': 'atalho($event)' },
 })
@@ -48,6 +56,8 @@ export class RevisaoPage {
     protected readonly redacao = this.redacoes.redacao(this.id);
     protected readonly selecionadoId = signal<string | null>(null);
     protected readonly visao = signal<Visao>('texto');
+    /** Mostra a devolutiva como o aluno vai receber, no lugar da área de trabalho. */
+    protected readonly previa = signal(false);
     protected readonly confirmandoEnvio = signal(false);
     protected readonly erro = signal<string | null>(null);
 
@@ -68,12 +78,20 @@ export class RevisaoPage {
         return redacao ? notasPendentes(redacao) : 0;
     });
     protected readonly total = computed(() => totalNotas(this.notas()));
+    /** No resumo: a nota do professor quando todas foram validadas; antes disso, a sugestão da IA. */
+    protected readonly notaExibida = computed(() =>
+        this.total().completo ? this.total() : totalNotas(this.notas(), false),
+    );
+    /** Linhas que o texto ocupa na folha de redação (as mesmas numeradas no texto). */
+    protected readonly linhas = computed(() => contarLinhas(this.redacao()?.conteudo ?? ''));
+    /** No modelo ENEM, a folha termina na linha 30. */
+    protected readonly limiteLinhas = computed(() =>
+        this.redacao()?.modalidade === 'enem' ? LINHAS_ENEM.maximo : null,
+    );
     /** No modelo ENEM, avisa quando o texto foge de 20 a 30 linhas (sem bloquear). */
-    protected readonly avisoLinhas = computed(() => {
-        const redacao = this.redacao();
-
-        return redacao?.modalidade === 'enem' ? avisoLinhas(redacao.linhas ?? 0) : null;
-    });
+    protected readonly avisoLinhas = computed(() =>
+        this.redacao()?.modalidade === 'enem' ? avisoLinhas(this.linhas()) : null,
+    );
     protected readonly formatarNota = formatarNota;
 
     constructor() {
@@ -165,6 +183,45 @@ export class RevisaoPage {
         await this.tentar(() => this.redacoes.validarNotas(this.id(), notas));
     }
 
+    /** Etapas da correção, com o que falta em cada uma. */
+    protected readonly etapas = computed(() => {
+        const pendentes = this.decisoes().pendentes;
+
+        return [
+            { id: 'texto' as const, rotulo: 'Correções', pendentes, feita: pendentes === 0 },
+            {
+                id: 'notas' as const,
+                rotulo: 'Notas',
+                pendentes: this.notasFaltando(),
+                feita: this.notas().length > 0 && this.notasFaltando() === 0,
+            },
+            {
+                id: 'recado' as const,
+                rotulo: 'Recado',
+                pendentes: 0,
+                feita: !!this.redacao()?.comentarioProfessor.trim(),
+            },
+        ];
+    });
+
+    /** O que ainda impede o registro, ou null quando está tudo pronto. */
+    protected readonly pendencias = computed(() => {
+        const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+        const partes = [
+            this.decisoes().pendentes ? plural(this.decisoes().pendentes, 'correção', 'correções') : '',
+            this.notasFaltando() ? plural(this.notasFaltando(), 'nota', 'notas') : '',
+        ].filter(Boolean);
+
+        return partes.length ? `Faltam ${partes.join(' e ')} para registrar.` : null;
+    });
+
+    /** Leva à etapa (correções ou notas) a partir do resumo do topo. */
+    protected irPara(visao: Visao): void {
+        this.previa.set(false);
+        this.visao.set(visao);
+        document.querySelector('.trabalho')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
     /** Corrige de novo uma redação em revisão (ex.: corrigida antes das notas). Refaz as decisões. */
     protected async corrigirDeNovo(): Promise<void> {
         const sim = await this.confirmacao.confirmar({
@@ -199,6 +256,7 @@ export class RevisaoPage {
         if (
             this.redacao()?.status !== 'em-revisao' ||
             this.visao() !== 'texto' ||
+            this.previa() ||
             evento.ctrlKey ||
             evento.metaKey ||
             evento.altKey ||

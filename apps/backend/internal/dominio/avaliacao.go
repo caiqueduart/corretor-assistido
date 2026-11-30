@@ -4,7 +4,6 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // Modalidades de correção.
@@ -159,15 +158,44 @@ const (
 	caracteresPorLinha = 70 // média de uma linha manuscrita da folha de redação
 )
 
-// ContarLinhas estima quantas linhas o texto ocupa na folha de redação: cada parágrafo
-// começa numa linha nova e ocupa ceil(caracteres / 70) linhas.
-func ContarLinhas(texto string) int {
-	n := 0
-	for _, p := range strings.Split(texto, "\n") {
-		c := utf8.RuneCountInString(strings.TrimSpace(p))
-		if c > 0 {
-			n += (c + caracteresPorLinha - 1) / caracteresPorLinha
+// QuebrarLinhas devolve as linhas que o texto ocupa na folha de redação, como posições
+// [início, fim) em runas: cada parágrafo começa numa linha nova, e a palavra vai para a
+// linha seguinte quando passaria de 70 caracteres. O front-end usa a mesma regra para numerar.
+func QuebrarLinhas(texto string) [][2]int {
+	var linhas [][2]int
+	base := 0
+	for _, paragrafo := range strings.Split(texto, "\n") {
+		runas := []rune(paragrafo)
+		inicio, fim, tamanho := -1, 0, 0
+		for i := 0; i < len(runas); {
+			if runas[i] == ' ' || runas[i] == '\t' || runas[i] == '\r' {
+				i++
+				continue
+			}
+			j := i
+			for j < len(runas) && runas[j] != ' ' && runas[j] != '\t' && runas[j] != '\r' {
+				j++
+			}
+			n := j - i
+			if inicio >= 0 && tamanho+1+n > caracteresPorLinha {
+				linhas = append(linhas, [2]int{inicio, fim})
+				inicio = -1
+			}
+			if inicio < 0 {
+				inicio, tamanho = base+i, n
+			} else {
+				tamanho += 1 + n
+			}
+			fim = base + j
+			i = j
 		}
+		if inicio >= 0 {
+			linhas = append(linhas, [2]int{inicio, fim})
+		}
+		base += len(runas) + 1
 	}
-	return n
+	return linhas
 }
+
+// ContarLinhas diz quantas linhas o texto ocupa na folha de redação.
+func ContarLinhas(texto string) int { return len(QuebrarLinhas(texto)) }
