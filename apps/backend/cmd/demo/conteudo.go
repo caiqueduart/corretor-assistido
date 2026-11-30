@@ -79,6 +79,7 @@ var propostasDemo = []propostaDemo{
 			"O governo deveria investir em estradas e em mais horários de onibus.",
 			"Cê imagina acordar cinco horas pra estudar e ainda chegar atrasado.",
 			"Uma solução seria criar linhas especiais para os estudantes da zona rural.",
+			"Dessa forma, a distância deixaria de ser um motivo para tantos jovens abandonarem os estudos no interior.",
 			"Porem, é difícil resolver isso sem ouvir quem mora longe da escola.",
 			"Alem disso, o preço da passagem pesa no orçamento das familias.",
 		},
@@ -172,6 +173,10 @@ var propostasDemo = []propostaDemo{
 			"Portanto, o Ministério da Educação deve incluir a educação midiática no currículo por meio de oficinas semanais, a fim de formar leitores críticos.",
 			"A mídia também precisa divulgar campanhas de checagem para que a população reconheça boatos.",
 			"Em suma, combater a desinformação é responsabilidade de toda a sociedade.",
+			"Segundo especialistas, quem aprende a checar fontes na escola compartilha menos boatos na vida adulta.",
+			"Além disso, os aplicativos de mensagem facilitam que uma mentira chegue a milhares de pessoas em poucos minutos.",
+			"Por outro lado, muitos jovens já desconfiam de notícias sem autor e procuram confirmar a informação em sites sérios.",
+			"Portanto, as famílias também devem conversar sobre o que circula nos grupos, para que ninguem caia em golpes.",
 		},
 	},
 }

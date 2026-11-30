@@ -312,12 +312,16 @@ func modalidadeDe(enem bool) string {
 	return dominio.ModalidadeConvencional
 }
 
-// montarTexto sorteia frases: 6 em dois parágrafos, ou até 12 em quatro nas redações do ENEM
-// (perto das 20 linhas da folha; algumas ficam curtas, para o aviso aparecer).
+// montarTexto sorteia frases: 6 em dois parágrafos, ou 12 a 16 em quatro nas redações do ENEM
+// (a maioria entre 20 e 30 linhas da folha; algumas ficam curtas, para o aviso aparecer).
 func (d *demo) montarTexto(frases []string, enem bool) string {
 	n, por := 6, 3
 	if enem {
-		n = min(len(frases), 12) / 4 * 4
+		n = 16
+		if d.rnd.IntN(4) == 0 {
+			n = 12
+		}
+		n = min(n, len(frases)/4*4)
 		por = n / 4
 	}
 	ordem := d.rnd.Perm(len(frases))[:n]

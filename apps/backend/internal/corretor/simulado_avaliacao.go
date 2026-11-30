@@ -183,11 +183,11 @@ func avaliarConvencional(m medidas) map[string]NotaBruta {
 	if m.paragrafos >= 3 {
 		coerencia++
 	}
-	if m.palavras < 80 {
+	if m.palavras < 50 {
 		coerencia -= 2
 	}
 	return map[string]NotaBruta{
-		"gramatica": {Nota: nota(10 - 1.5*m.por100),
+		"gramatica": {Nota: max(1, nota(10-0.45*m.por100)),
 			Justificativa: fmt.Sprintf("%d desvios apontados em %d palavras (%.1f a cada 100).", m.desvios, m.palavras, m.por100),
 			Melhorar:      se(m.desvios > 0, "Há desvios de ortografia, acentuação ou pontuação marcados no texto.", ""),
 			Sugestao:      "Revise as palavras marcadas e releia o texto procurando acentos e vírgulas."},
