@@ -72,6 +72,9 @@
             <div class="campo">
                 <label for="campo-texto">Ou cole o texto</label>
                 <textarea id="campo-texto" rows="8" formControlName="textoColado"></textarea>
+                @if (avisoLinhas(); as aviso) {
+                    <p class="campo__dica importar__linhas">{{ aviso }}</p>
+                }
             </div>
         }
 
@@ -107,25 +110,24 @@
 
                 @if (modo() === 'novo') {
                     <div class="campo">
-                        <label for="campo-aluno">Código do aluno</label>
+                        <label for="campo-aluno">Matrícula</label>
                         <input
                             id="campo-aluno"
                             formControlName="aluno"
                             autocomplete="off"
-                            placeholder="Ex.: 8A-07"
+                            inputmode="text"
+                            placeholder="Ex.: 2026080012"
                             aria-describedby="dica-aluno"
                         />
-                        <div class="importar__sortear">
-                            <button class="botao botao--discreto botao--pequeno" type="button" (click)="sortear()">
-                                Sortear apelido
-                            </button>
-                            <span class="campo__dica">ou use um apelido de fauna e flora, como "Ipê Lilás"</span>
-                        </div>
-                        <p class="campo__dica" id="dica-aluno">
-                            Use o código da turma ou um apelido. Nunca o nome do aluno.
-                        </p>
+                        <p class="campo__dica" id="dica-aluno">{{ dicaMatricula }}</p>
                         @if (formulario.controls.aluno.touched && formulario.controls.aluno.invalid) {
-                            <p class="campo__erro">Informe o código do aluno.</p>
+                            <p class="campo__erro">
+                                {{
+                                    formulario.controls.aluno.hasError('matricula')
+                                        ? 'Matrícula inválida. ' + dicaMatricula
+                                        : 'Informe a matrícula do aluno.'
+                                }}
+                            </p>
                         }
                     </div>
 

@@ -94,13 +94,15 @@ type Texto struct {
 	EnviadoEm           *time.Time    `json:"enviado_em"`
 	EnviadoPor          *string       `json:"enviado_por"`
 	Apontamentos        []Apontamento `json:"apontamentos,omitempty"`
-	Enem                bool          `json:"enem"` // a proposta avalia as competências do ENEM
-	NotasEnem           []NotaEnem    `json:"notas_enem,omitempty"`
+	Modalidade          string        `json:"modalidade"` // da proposta; avulsas usam a convencional
+	Notas               []Nota        `json:"notas,omitempty"`
 
 	// Calculados na leitura.
 	Palavras         int `json:"palavras"`
 	TotalApontamento int `json:"total_apontamentos"`
+	Linhas           int `json:"linhas"` // estimativa na folha de redação (modelo ENEM: 20 a 30)
 	Pendentes        int `json:"pendentes"`
+	NotasPendentes   int `json:"notas_pendentes"` // notas ainda sem validação do professor
 }
 
 // Apontamento é um desvio indicado pela correção.
@@ -140,6 +142,9 @@ type Configuracao struct {
 	Criterios     []string  `json:"criterios"`
 	Grupos        []string  `json:"grupos"`
 	LimiarVies    int       `json:"limiar_vies"`
+	// ModalidadePadrao das propostas novas; PesosConvencionais liga (peso 1 a 3) ou desliga (0) cada critério.
+	ModalidadePadrao   string         `json:"modalidade_padrao"`
+	PesosConvencionais map[string]int `json:"pesos_convencionais"`
 	AtualizadoEm  time.Time `json:"atualizado_em"`
 	AtualizadoPor *string   `json:"atualizado_por"`
 }
@@ -166,6 +171,8 @@ func ConfiguracaoPadrao() Configuracao {
 		Criterios:  []string{"Ortografia", "Pontuação"},
 		Grupos:     []string{GrupoNaoInformado, "Urbano", "Rural", "Migrante de outra região", "Bilíngue / outra língua materna"},
 		LimiarVies: 15,
+		ModalidadePadrao:   ModalidadeEnem,
+		PesosConvencionais: PesosPadrao(),
 	}
 }
 
@@ -199,7 +206,7 @@ type Proposta struct {
 	Turmas       []string         `json:"turmas"`
 	Prazo        *string          `json:"prazo"` // AAAA-MM-DD, informativo
 	Encerrada    bool             `json:"encerrada"`
-	Enem         bool             `json:"enem"` // avalia as competências do ENEM
+	Modalidade   string           `json:"modalidade"` // enem ou convencional
 	CriadoPor    *string          `json:"criado_por"`
 	CriadoEm     time.Time        `json:"criado_em"`
 	AtualizadoEm time.Time        `json:"atualizado_em"`

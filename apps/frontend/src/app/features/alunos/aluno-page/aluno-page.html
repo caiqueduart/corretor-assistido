@@ -12,7 +12,7 @@
 } @else if (aluno(); as atual) {
     <header class="aluno__topo">
         <h1 class="aluno__titulo">{{ chamada.rotulo(atual.codigo) }}</h1>
-        <p class="aluno__nota">{{ atual.turma }} · {{ atual.perfil }}</p>
+        <p class="aluno__nota">Matrícula {{ atual.codigo }} · {{ atual.turma }} · {{ atual.perfil }}</p>
     </header>
 
     <section class="aluno__bloco" aria-labelledby="titulo-versoes">
@@ -27,6 +27,59 @@
                 </li>
             }
         </ol>
+    </section>
+
+    <section class="aluno__bloco" aria-labelledby="titulo-historico">
+        <h2 class="aluno__subtitulo" id="titulo-historico">Histórico de redações e notas</h2>
+
+        <div class="tabela-folha">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Redação</th>
+                        <th scope="col">Modalidade</th>
+                        <th scope="col">Nota</th>
+                        <th scope="col"><span class="visualmente-oculto">Abrir</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (item of historico(); track item.redacao.id) {
+                        <tr>
+                            <th scope="row">
+                                {{ item.redacao.titulo }}
+                                <span class="aluno__nota">
+                                    {{ item.redacao.versao === 1 ? '1ª versão' : 'Reescrita' }} ·
+                                    {{ item.redacao.turma }}
+                                </span>
+                            </th>
+                            <td>
+                                {{
+                                    item.nota?.modalidade ?? rotuloModalidade[item.redacao.modalidade ?? 'convencional']
+                                }}
+                            </td>
+                            <td>
+                                @if (item.nota; as nota) {
+                                    <strong>{{ nota.texto }}</strong>
+                                    @if (!nota.validada) {
+                                        <span class="aluno__nota">sugestão da IA</span>
+                                    }
+                                } @else {
+                                    <span class="aluno__nota">Ainda sem correção</span>
+                                }
+                            </td>
+                            <td>
+                                <a
+                                    class="botao botao--discreto botao--pequeno"
+                                    [routerLink]="['/redacoes', item.redacao.id]"
+                                >
+                                    Abrir
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </section>
 } @else {
     <p class="aluno__nota">Aluno não encontrado. <a routerLink="/alunos">Voltar para a lista</a></p>

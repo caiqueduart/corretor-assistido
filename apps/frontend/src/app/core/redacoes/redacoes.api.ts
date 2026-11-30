@@ -1,7 +1,8 @@
 import { Decisao, NovaRedacao, Redacao } from './redacao.model';
 
 export interface NotaValidada {
-    readonly competencia: number;
+    /** c1..c5 (ENEM) ou o critério convencional. */
+    readonly chave: string;
     readonly nota: number | null;
 }
 
@@ -29,8 +30,8 @@ export abstract class RedacoesApi {
 
     abstract salvarComentario(id: string, comentario: string): Promise<Redacao>;
 
-    /** Registra as notas do professor nas competências do ENEM (null desfaz a validação). */
-    abstract validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao>;
+    /** Registra as notas do professor por item (null desfaz a validação). */
+    abstract validarNotas(id: string, notas: readonly NotaValidada[]): Promise<Redacao>;
 
     /** Valida a revisão e libera a devolutiva ao estudante. */
     abstract enviarDevolutiva(id: string): Promise<Redacao>;

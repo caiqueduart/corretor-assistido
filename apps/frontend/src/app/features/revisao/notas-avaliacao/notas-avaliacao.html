@@ -1,0 +1,108 @@
+<header class="avaliacao__topo">
+    <div>
+        <h2 class="avaliacao__titulo" id="titulo-avaliacao">
+            {{ enem() ? 'Competências do ENEM' : 'Critérios da correção' }}
+        </h2>
+        <p class="avaliacao__dica">
+            @if (bloqueado()) {
+                Notas validadas na devolutiva. O ponto marca a sugestão da IA.
+            } @else {
+                A IA sugeriu as notas (marcadas com um ponto). Escolha a nota final de cada
+                {{ enem() ? 'competência' : 'critério' }}.
+            }
+        </p>
+    </div>
+
+    <p class="avaliacao__total">
+        <span class="avaliacao__total-numero">{{ formatar(totalProfessor().valor, totalProfessor().maximo) }}</span>
+        <span class="avaliacao__total-de">
+            de {{ totalProfessor().maximo }}
+            @if (pendentes() || totalIa().valor !== totalProfessor().valor) {
+                · IA: {{ formatar(totalIa().valor, totalIa().maximo) }}
+            }
+        </span>
+    </p>
+</header>
+
+<ol class="avaliacao__lista" aria-labelledby="titulo-avaliacao">
+    @for (linha of linhas(); track linha.nota.chave) {
+        @let nota = linha.nota;
+        <li class="avaliacao__item">
+            <div class="avaliacao__cabeca">
+                <p class="avaliacao__nome">
+                    {{ nota.titulo }}
+                    @if (!enem() && nota.peso > 1) {
+                        <span class="avaliacao__peso">peso {{ nota.peso }}</span>
+                    }
+                </p>
+
+                @if (nota.notaProfessor === null) {
+                    <span class="etiqueta etiqueta--marca-texto">Falta validar</span>
+                } @else if (nota.notaProfessor === nota.notaIa) {
+                    <span class="etiqueta etiqueta--sucesso">Igual à IA</span>
+                } @else {
+                    <span class="etiqueta etiqueta--caneta">
+                        Você ajustou ({{ nota.notaProfessor > nota.notaIa ? '+' : ''
+                        }}{{ nota.notaProfessor - nota.notaIa }})
+                    </span>
+                }
+            </div>
+
+            <p class="avaliacao__descricao">{{ linha.descricao }}</p>
+
+            <div
+                class="avaliacao__niveis"
+                role="radiogroup"
+                [class.avaliacao__niveis--dez]="!enem()"
+                [attr.aria-label]="'Nota de ' + nota.titulo"
+            >
+                @for (nivel of linha.niveis; track nivel) {
+                    <button
+                        class="avaliacao__nivel"
+                        type="button"
+                        role="radio"
+                        [class.avaliacao__nivel--ia]="nivel === nota.notaIa"
+                        [attr.aria-checked]="nivel === nota.notaProfessor"
+                        [attr.title]="nivel === nota.notaIa ? 'Sugestão da IA' : null"
+                        [disabled]="bloqueado() || ocupada()"
+                        (click)="escolher(nota, nivel)"
+                    >
+                        {{ nivel }}
+                    </button>
+                }
+            </div>
+
+            <dl class="avaliacao__textos">
+                @if (nota.justificativa) {
+                    <div>
+                        <dt><app-icone nome="lapis" /> Por que a IA deu essa nota</dt>
+                        <dd>{{ nota.justificativa }}</dd>
+                    </div>
+                }
+                @if (nota.melhorar) {
+                    <div>
+                        <dt>A melhorar</dt>
+                        <dd>{{ nota.melhorar }}</dd>
+                    </div>
+                }
+                @if (nota.sugestao) {
+                    <div>
+                        <dt>Sugestão para o aluno</dt>
+                        <dd>{{ nota.sugestao }}</dd>
+                    </div>
+                }
+            </dl>
+        </li>
+    }
+</ol>
+
+@if (!bloqueado() && pendentes()) {
+    <button
+        class="botao botao--pequeno avaliacao__aceitar"
+        type="button"
+        [disabled]="ocupada()"
+        (click)="aceitarSugestoes()"
+    >
+        {{ pendentes() === 1 ? 'Aceitar a sugestão restante' : 'Aceitar as ' + pendentes() + ' sugestões restantes' }}
+    </button>
+}

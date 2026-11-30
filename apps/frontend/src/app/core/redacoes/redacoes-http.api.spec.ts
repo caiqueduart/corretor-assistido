@@ -65,16 +65,39 @@ describe('mapeamento da API de textos', () => {
         expect(deTextoApi({ ...TEXTO, apontamentos: undefined }).apontamentos).toEqual([]);
     });
 
-    it('converte as notas do ENEM', () => {
+    it('converte a modalidade, as linhas e as notas', () => {
         const r = deTextoApi({
             ...TEXTO,
-            enem: true,
-            notas_enem: [{ competencia: 1, nota_ia: 120, justificativa: '3 desvios.', nota_professor: 160 }],
+            modalidade: 'enem',
+            linhas: 22,
+            notas: [
+                {
+                    chave: 'c1',
+                    titulo: 'Norma-padrão',
+                    peso: 1,
+                    nota_maxima: 200,
+                    nota_ia: 120,
+                    justificativa: '3 desvios.',
+                    melhorar: 'Acentos.',
+                    sugestao: 'Releia.',
+                    nota_professor: 160,
+                },
+            ],
         });
 
-        expect(r.enem).toBe(true);
-        expect(r.notasEnem).toEqual([{ competencia: 1, notaIa: 120, justificativa: '3 desvios.', notaProfessor: 160 }]);
-        expect(deTextoApi(TEXTO)).toMatchObject({ enem: false, notasEnem: [] });
+        expect(r).toMatchObject({ modalidade: 'enem', linhas: 22 });
+        expect(r.notas?.[0]).toEqual({
+            chave: 'c1',
+            titulo: 'Norma-padrão',
+            peso: 1,
+            notaMaxima: 200,
+            notaIa: 120,
+            justificativa: '3 desvios.',
+            melhorar: 'Acentos.',
+            sugestao: 'Releia.',
+            notaProfessor: 160,
+        });
+        expect(deTextoApi(TEXTO)).toMatchObject({ modalidade: 'convencional', notas: [] });
     });
 });
 
@@ -148,19 +171,34 @@ describe('RedacoesHttpApi', () => {
         await promessa;
     });
 
-    it('valida as notas do ENEM e devolve o texto atualizado', async () => {
-        const promessa = api.validarNotasEnem('t1', [{ competencia: 2, nota: 80 }]);
-        const put = http.expectOne('/api/textos/t1/notas-enem');
+    it('valida as notas e devolve o texto atualizado', async () => {
+        const promessa = api.validarNotas('t1', [{ chave: 'c1', nota: 80 }]);
+        const put = http.expectOne('/api/textos/t1/notas');
         expect(put.request.method).toBe('PUT');
-        expect(put.request.body).toEqual({ notas: [{ competencia: 2, nota: 80 }] });
-        put.flush({ notas_enem: [] });
+        expect(put.request.body).toEqual({ notas: [{ chave: 'c1', nota: 80 }] });
+        put.flush({ notas: [] });
         await new Promise((fim) => setTimeout(fim));
         http.expectOne('/api/textos/t1').flush({
             ...TEXTO,
-            notas_enem: [{ competencia: 2, nota_ia: 120, justificativa: '', nota_professor: 80 }],
+            notas: [
+                {
+                    ...{
+                        chave: 'c1',
+                        titulo: 'Norma-padrão',
+                        peso: 1,
+                        nota_maxima: 200,
+                        nota_ia: 120,
+                        justificativa: '3 desvios.',
+                        melhorar: 'Acentos.',
+                        sugestao: 'Releia.',
+                        nota_professor: 160,
+                    },
+                    nota_professor: 80,
+                },
+            ],
         });
 
-        expect((await promessa).notasEnem?.[0].notaProfessor).toBe(80);
+        expect((await promessa).notas?.[0].notaProfessor).toBe(80);
     });
 
     it('converte o erro da API em Error com a mensagem pronta', async () => {

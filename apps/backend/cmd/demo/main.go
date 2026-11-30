@@ -41,9 +41,9 @@ var usuariosDemo = []usuarioDemo{
 
 // Códigos conhecidos para demonstrar a Área do aluno.
 var codigosDemo = map[string]string{
-	"Jequitibá Coral": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
-	"Preguiça Oliva":  "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
-	"Ipê Lilás":       "DEMO-0003", // 8º A, tem devolutivas para ver
+	"2026091009": "DEMO-0001", // 9º A, ainda não enviou a proposta aberta; tem devolutiva com notas do ENEM
+	"2026091006": "DEMO-0002", // 9º A, enviou e ainda pode trocar o texto
+	"2026081001": "DEMO-0003", // 8º A, tem devolutivas para ver
 }
 
 // Situações de uma redação na demonstração.
@@ -64,7 +64,7 @@ type demo struct {
 	usuarios map[string]dominio.Usuario // por e-mail
 	cfg      dominio.Configuracao
 	contagem map[string]int
-	codigos  map[string]string // apelido → código (só para os arquivos da demonstração)
+	codigos  map[string]string // matrícula → código (só para os arquivos da demonstração)
 }
 
 func main() {
@@ -213,7 +213,7 @@ func (d *demo) criarConteudo() error {
 		prazo := d.agora.AddDate(0, 0, p.prazoDias).Format(time.DateOnly)
 		d.relogio(criada)
 		proposta, err := d.st.CriarProposta(d.ctx, dominio.Proposta{
-			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Enem: p.enem,
+			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Modalidade: modalidadeDe(p.enem),
 		})
 		if err != nil {
 			return err
@@ -226,13 +226,13 @@ func (d *demo) criarConteudo() error {
 		// Na desinformação (ENEM, encerrada), ele já tem a devolutiva com as notas.
 		switch i {
 		case 0:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
 		case len(propostasDemo) - 1:
-			alunos = ordenarSemEntregaPorUltimo(alunos, "Jequitibá Coral")
+			alunos = ordenarSemEntregaPorUltimo(alunos, "2026091009")
 			alunos = append(alunos[len(alunos)-1:], alunos[:len(alunos)-1]...)
 		}
 		for j, situacao := range planos[i] {
-			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, p.enem); err != nil {
+			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, modalidadeDe(p.enem)); err != nil {
 				return err
 			}
 		}
@@ -255,11 +255,11 @@ func (d *demo) criarConteudo() error {
 		situacao string
 		dias     int
 	}{
-		{"Arara Índigo", devolvida, 18}, {"Mandacaru Bordô", devolvida, 14}, {"Boto Cinza", parcial, 4},
-		{"Cutia Índigo", nova, 2}, {"Pequi Marfim", pendente, 1},
+		{"2026082001", devolvida, 18}, {"2026091001", devolvida, 14}, {"2026082003", parcial, 4},
+		{"2026091008", nova, 2}, {"2026082002", pendente, 1},
 	}
 	for _, a := range avulsas {
-		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, false); err != nil {
+		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, dominio.ModalidadeConvencional); err != nil {
 			return err
 		}
 	}
@@ -273,9 +273,9 @@ func (d *demo) criarConteudo() error {
 	return nil
 }
 
-func ordenarSemEntregaPorUltimo(alunos []alunoDemo, apelido string) []alunoDemo {
+func ordenarSemEntregaPorUltimo(alunos []alunoDemo, matricula string) []alunoDemo {
 	out := slices.Clone(alunos)
-	i := slices.IndexFunc(out, func(a alunoDemo) bool { return a.apelido == apelido })
+	i := slices.IndexFunc(out, func(a alunoDemo) bool { return a.matricula == matricula })
 	if i >= 0 {
 		a := out[i]
 		out = append(slices.Delete(out, i, i+1), a)
@@ -283,8 +283,8 @@ func ordenarSemEntregaPorUltimo(alunos []alunoDemo, apelido string) []alunoDemo 
 	return out
 }
 
-func buscarAluno(apelido string) alunoDemo {
-	i := slices.IndexFunc(alunosDemo, func(a alunoDemo) bool { return a.apelido == apelido })
+func buscarAluno(matricula string) alunoDemo {
+	i := slices.IndexFunc(alunosDemo, func(a alunoDemo) bool { return a.matricula == matricula })
 	return alunosDemo[i]
 }
 
@@ -305,11 +305,24 @@ func (d *demo) decidir(ap dominio.Apontamento, grupo string) dominio.Decisao {
 	}
 }
 
-// montarTexto sorteia frases: 6 em dois parágrafos, ou 8 em quatro nas redações do ENEM.
+func modalidadeDe(enem bool) string {
+	if enem {
+		return dominio.ModalidadeEnem
+	}
+	return dominio.ModalidadeConvencional
+}
+
+// montarTexto sorteia frases: 6 em dois parágrafos, ou 12 a 16 em quatro nas redações do ENEM
+// (a maioria entre 20 e 30 linhas da folha; algumas ficam curtas, para o aviso aparecer).
 func (d *demo) montarTexto(frases []string, enem bool) string {
 	n, por := 6, 3
 	if enem {
-		n, por = 8, 2
+		n = 16
+		if d.rnd.IntN(4) == 0 {
+			n = 12
+		}
+		n = min(n, len(frases)/4*4)
+		por = n / 4
 	}
 	ordem := d.rnd.Perm(len(frases))[:n]
 	var paragrafos []string
@@ -323,27 +336,31 @@ func (d *demo) montarTexto(frases []string, enem bool) string {
 	return strings.Join(paragrafos, "\n\n")
 }
 
-// validarNota simula o professor: na maioria das vezes concorda com a IA,
-// às vezes ajusta um nível (mais vezes para baixo em argumentação e intervenção).
-func (d *demo) validarNota(n dominio.NotaEnem) int {
+// validarNota simula o professor: na maioria das vezes concorda com a IA, às vezes ajusta
+// um nível (sobe a norma e o tema; desce argumentação, coesão e intervenção).
+func (d *demo) validarNota(n dominio.Nota, indice int) int {
+	nivel := 40
+	if n.NotaMaxima != 200 {
+		nivel = 1
+	}
 	r := d.rnd.Float64()
 	passo := 0
 	switch {
 	case r < 0.62:
 	case r < 0.80:
-		passo = -40
-		if n.Competencia < 3 {
-			passo = 40
+		passo = -nivel
+		if indice < 2 {
+			passo = nivel
 		}
 	case r < 0.94:
-		passo = 40
-		if n.Competencia >= 3 {
-			passo = -40
+		passo = nivel
+		if indice >= 2 {
+			passo = -nivel
 		}
 	default:
-		passo = -80
+		passo = -2 * nivel
 	}
-	return min(max(n.NotaIA+passo, 0), dominio.NotaEnemMaxima)
+	return min(max(n.NotaIA+passo, 0), n.NotaMaxima)
 }
 
 // entre devolve um horário aleatório entre a e b (sem passar de agora menos 10 min).
@@ -358,7 +375,8 @@ func (d *demo) entre(a, b time.Time) time.Time {
 	return a.Add(time.Duration(d.rnd.Int64N(int64(b.Sub(a)))))
 }
 
-func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situacao string, desde time.Time, propostaID *string, enem bool) error {
+func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situacao string, desde time.Time, propostaID *string, modalidade string) error {
+	enem := modalidade == dominio.ModalidadeEnem
 	prof := d.professorDa(aluno.turma)
 	doAluno := strings.HasSuffix(situacao, "-aluno")
 	situacao = strings.TrimSuffix(situacao, "-aluno")
@@ -366,7 +384,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 	conteudo := d.montarTexto(frases, enem)
 
 	t := dominio.Texto{
-		AlunoCodigo: aluno.apelido, Turma: aluno.turma, Grupo: aluno.grupo,
+		AlunoCodigo: aluno.matricula, Turma: aluno.turma, Grupo: aluno.grupo,
 		Titulo: tema, Conteudo: conteudo, Versao: 1, Status: dominio.StatusPendente,
 		Consentimento: true, CriadoPor: &prof.ID, CriadoEm: criada, AtualizadoEm: criada,
 		PropostaID: propostaID, Origem: dominio.OrigemProfessor,
@@ -405,19 +423,21 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 			}
 		}
 		t.Apontamentos = res.Apontamentos
-		if enem {
-			notas, err := corretor.AvaliarEnem(d.ctx, corretor.Simulado{}, conteudo, tema, len(res.Apontamentos))
-			if err != nil {
-				return err
-			}
-			validadas := map[string]int{nova: 0, parcial: 2, quase: 4, devolvida: 5}[situacao]
-			for i := range notas[:validadas] {
-				nota, quando := d.validarNota(notas[i]), d.entre(avaliado, enviado)
-				notas[i].NotaProfessor, notas[i].DecididoPor, notas[i].DecididoEm = &nota, &prof.ID, &quando
-			}
-			t.NotasEnem = notas
-			d.contagem["com notas do ENEM"]++
+		pedido := corretor.PedidoAvaliacao{
+			Modalidade: modalidade, Texto: conteudo, Tema: tema,
+			Itens: dominio.ItensDe(modalidade, d.cfg.PesosConvencionais), Desvios: len(res.Apontamentos),
 		}
+		notas, err := corretor.Avaliar(d.ctx, corretor.Simulado{}, pedido, d.cfg.PesosConvencionais)
+		if err != nil {
+			return err
+		}
+		validadas := map[string]int{nova: 0, parcial: 2, quase: len(notas) - 1, devolvida: len(notas)}[situacao]
+		for i := range notas[:validadas] {
+			nota, quando := d.validarNota(notas[i], i), d.entre(avaliado, enviado)
+			notas[i].NotaProfessor, notas[i].DecididoPor, notas[i].DecididoEm = &nota, &prof.ID, &quando
+		}
+		t.Notas = notas
+		d.contagem["notas "+modalidade]++
 		if situacao == devolvida {
 			comentario := comentariosProfessor[d.rnd.IntN(len(comentariosProfessor))]
 			t.Status, t.ComentarioProfessor = dominio.StatusConcluido, comentario
@@ -453,7 +473,7 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 func (d *demo) gerarCodigos() error {
 	codigos := map[string]string{}
 	for i, a := range alunosDemo {
-		codigo, ok := codigosDemo[a.apelido]
+		codigo, ok := codigosDemo[a.matricula]
 		if !ok {
 			var err error
 			if codigo, err = auth.GerarCodigoAcesso(); err != nil {
@@ -462,11 +482,11 @@ func (d *demo) gerarCodigos() error {
 		}
 		prof := d.professorDa(a.turma)
 		d.relogio(d.em(10, 14, i))
-		c := dominio.CodigoAcesso{AlunoCodigo: a.apelido, Turma: a.turma, Grupo: a.grupo}
+		c := dominio.CodigoAcesso{AlunoCodigo: a.matricula, Turma: a.turma, Grupo: a.grupo}
 		if _, err := d.st.GravarCodigo(d.ctx, c, auth.HashCodigo(codigo), &prof.ID); err != nil {
 			return err
 		}
-		codigos[a.apelido] = codigo
+		codigos[a.matricula] = codigo
 	}
 	d.codigos = codigos
 	for _, email := range []string{"professor@escola.exemplo", "joao@escola.exemplo"} {
@@ -482,7 +502,7 @@ func (d *demo) resumo(pasta string) error {
 	// Lista de chamada fictícia, para importar na tela de Alunos.
 	nomes := map[string]string{}
 	for _, a := range alunosDemo {
-		nomes[a.apelido] = a.nome
+		nomes[a.matricula] = a.nome
 	}
 	lista, _ := json.MarshalIndent(map[string]any{"tipo": "corretor-chamada", "versao": 1, "alunos": nomes}, "", "  ")
 	arqLista := filepath.Join(pasta, "lista-de-chamada-demo.json")
@@ -497,9 +517,9 @@ func (d *demo) resumo(pasta string) error {
 		return err
 	}
 	w := csv.NewWriter(f)
-	_ = w.Write([]string{"apelido", "turma", "nome_ficticio", "codigo"})
+	_ = w.Write([]string{"matricula", "turma", "nome_ficticio", "codigo"})
 	for _, a := range alunosDemo {
-		_ = w.Write([]string{a.apelido, a.turma, a.nome, d.codigos[a.apelido]})
+		_ = w.Write([]string{a.matricula, a.turma, a.nome, d.codigos[a.matricula]})
 	}
 	w.Flush()
 	if err := f.Close(); err != nil {
@@ -511,7 +531,7 @@ func (d *demo) resumo(pasta string) error {
 	fmt.Printf("  Redações: %d devolvidas, %d em revisão, %d aguardando a IA (%d com falha), %d enviadas pelo aluno\n",
 		d.contagem[devolvida], d.contagem[nova]+d.contagem[parcial]+d.contagem[quase], d.contagem[pendente]+d.contagem[falhou],
 		d.contagem[falhou], d.contagem["enviadas pelo aluno"])
-	fmt.Printf("  Competências do ENEM: %d redações com notas sugeridas\n", d.contagem["com notas do ENEM"])
+	fmt.Printf("  Notas sugeridas: %d redações no modelo ENEM e %d na correção convencional\n", d.contagem["notas enem"], d.contagem["notas convencional"])
 	fmt.Println("\nContas (e-mail / senha):")
 	for _, u := range usuariosDemo {
 		situacao := ""
@@ -521,8 +541,8 @@ func (d *demo) resumo(pasta string) error {
 		fmt.Printf("  %-9s %-26s %s%s\n", u.perfil, u.email, u.senha, situacao)
 	}
 	fmt.Println("\nÁrea do aluno (/aluno):")
-	for apelido, codigo := range map[string]string{"Jequitibá Coral": codigosDemo["Jequitibá Coral"], "Preguiça Oliva": codigosDemo["Preguiça Oliva"], "Ipê Lilás": codigosDemo["Ipê Lilás"]} {
-		fmt.Printf("  %s  %s\n", codigo, apelido)
+	for matricula, codigo := range map[string]string{"2026091009": codigosDemo["2026091009"], "2026091006": codigosDemo["2026091006"], "2026081001": codigosDemo["2026081001"]} {
+		fmt.Printf("  %s  %s\n", codigo, matricula)
 	}
 	fmt.Printf("\nLista de chamada fictícia: %s (importe em Alunos › Importar cópia)\n", arqLista)
 	fmt.Printf("Todos os códigos: %s\n", arqCodigos)

@@ -29,7 +29,7 @@ go run ./cmd/demo -recriar               # cria dados/demo.db (pode rodar de nov
 DB_PATH=dados/demo.db go run ./cmd/server
 ```
 
-E, em outro terminal, `npm start` na raiz. O comando mostra as contas (admin, professores e leitura) e os códigos da Área do aluno (`DEMO-0001` a `DEMO-0003`, em http://localhost:4200/aluno). Em `dados/` ficam também a lista de chamada fictícia (importe em **Alunos › Importar cópia** para ver nomes no lugar dos apelidos) e todos os códigos dos alunos.
+E, em outro terminal, `npm start` na raiz. O comando mostra as contas (admin e professores) e os códigos da Área do aluno (`DEMO-0001` a `DEMO-0003`, em http://localhost:4200/aluno). Em `dados/` ficam também a lista de chamada fictícia (importe em **Alunos › Importar cópia** para ver nomes ao lado das matrículas) e todos os códigos dos alunos.
 
 ## Como rodar
 
@@ -78,18 +78,20 @@ Todas as telas usam o back-end:
 | Login e sessão                                                      | todos     | `/api/auth`, `/api/me`                           |
 | Propostas de redação (tema, gênero, turmas, prazo)                  | professor | `/api/propostas`                                 |
 | Redações: importar, corrigir, validar, registrar, PDF da devolutiva | professor | `/api/textos` (`RedacoesHttpApi`)                |
-| Administração: usuários, configuração, auditoria                    | admin     | `/api/usuarios`, `/api/config`, `/api/auditoria` |
-| Alunos: preparar turma e códigos de acesso | professor | `/api/codigos` |
+| Administração: usuários, configurações (modalidades), auditoria     | admin     | `/api/usuarios`, `/api/config`, `/api/auditoria` |
+| Correções: notas por critério e validação (ENEM e convencional) | professor | `/api/textos/{id}/notas` |
+| Alunos: matrícula, histórico de notas, preparar turma e códigos de acesso | professor | `/api/codigos` |
 | Administração › Métricas | admin | `/api/textos?completo=true`, `/api/metricas/decisoes.csv` |
 | Área do aluno (`/aluno`, sem login, só com o código) | aluno | `/api/aluno/*` |
 
-Perfis (os mesmos da POC): o **administrador** cadastra professores e outros usuários e cuida da configuração e da auditoria, sem corrigir redações. O **professor** importa, corrige, valida e registra a devolutiva. Depois do registro, o botão "Gerar PDF para o aluno" abre a impressão do navegador só com a devolutiva; escolha "Salvar como PDF". O estudante não tem login. As telas de evolução do aluno e de métricas da POC ainda não fazem parte desta versão (as rotas `/api/metricas` do back-end continuam disponíveis).
+Perfis (os mesmos da POC): o **administrador** cadastra professores e outros usuários e cuida da configuração e da auditoria, sem corrigir redações. O **professor** importa, corrige, valida e registra a devolutiva. Depois do registro, o botão "Gerar PDF para o aluno" abre a impressão do navegador só com a devolutiva; escolha "Salvar como PDF". O estudante não tem login. O professor acompanha a evolução de cada aluno em **Alunos**, e o admin vê as métricas da POC em **Administração › Métricas**.
 
 - O token de acesso fica no `localStorage` até expirar (`SESSAO_DURACAO`, 12h por padrão). Uma resposta 401 encerra a sessão e volta ao login.
 - A configuração do admin (critérios, perfis sociolinguísticos e limiar de viés) vale na importação.
 - A correção espera o resultado (`?aguardar=true`). Sem `ANTHROPIC_API_KEY`, o back-end usa o motor simulado.
 - Com o banco vazio, a tela de Redações oferece "Carregar textos de exemplo".
 - Propostas organizam as redações por atividade: a importação pode escolher a proposta (turma e título vêm dela), e a fila, as métricas e o CSV filtram por proposta. Proposta encerrada não recebe redações novas.
-- Alunos são identificados por apelidos de fauna e flora ("Ipê Lilás"). O nome real é opcional e fica só no navegador do professor (lista de chamada local), nunca no servidor.
+- Alunos são identificados pela **matrícula** (4 a 20 letras e números, com ao menos um número). O nome real é opcional e fica só no navegador do professor (lista de chamada local), nunca no servidor nem na IA.
+- Cada proposta tem uma **modalidade de correção**: modelo ENEM (5 competências, 0 a 200, total até 1000, texto de 20 a 30 linhas) ou convencional (6 critérios de 0 a 10, média ponderada). A IA sugere a nota de cada item com justificativa, pontos a melhorar e sugestão; o professor valida na aba **Notas** da revisão, e a devolutiva só é registrada com todas as notas validadas. A página **Correções** reúne as avaliações; o admin define a modalidade padrão e os pesos em **Administração › Configurações**.
 - O professor importa as redações **ou** o aluno envia pela Área do aluno (`/aluno`) com o código de acesso gerado em **Alunos › Preparar turma**. O código fica só como hash no servidor e aparece uma única vez. A devolutiva só aparece para o aluno depois que o professor envia.
 - `RedacoesMockApi` (em `core/redacoes/mock/`) fica só para os testes.

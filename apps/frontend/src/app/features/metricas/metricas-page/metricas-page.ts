@@ -1,3 +1,4 @@
+import { formatarNota } from '../../../core/redacoes/redacao.model';
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
@@ -22,6 +23,7 @@ export class MetricasPage {
     protected readonly propostas = inject(PropostasService);
 
     protected readonly limiar = this.metricas.limiar;
+    protected readonly formatarNota = formatarNota;
 
     protected porcentagem(parte: number, total: number): number {
         return total ? (100 * parte) / total : 0;

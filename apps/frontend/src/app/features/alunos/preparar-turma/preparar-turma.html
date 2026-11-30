@@ -23,7 +23,7 @@
                 <table>
                     <thead>
                         <tr>
-                            <th scope="col">Apelido</th>
+                            <th scope="col">Matrícula</th>
                             <th scope="col">Nome <span class="preparar__opcional">(só neste computador)</span></th>
                             <th scope="col">Código</th>
                         </tr>
@@ -99,16 +99,23 @@
 
             <div class="preparar__grade">
                 <div class="campo">
-                    <label for="preparar-novos">Alunos novos</label>
-                    <input
+                    <label for="preparar-novos">Matrículas dos alunos novos</label>
+                    <textarea
                         id="preparar-novos"
-                        type="number"
-                        min="0"
-                        max="60"
-                        [value]="novos()"
-                        (input)="novos.set(+$any($event.target).value || 0)"
-                    />
-                    <p class="campo__dica">Cada um recebe um apelido sorteado, como "Ipê Lilás".</p>
+                        rows="3"
+                        placeholder="Uma por linha. Ex.: 2026080012"
+                        [value]="matriculasNovas()"
+                        (input)="matriculasNovas.set($any($event.target).value)"
+                    ></textarea>
+                    <p class="campo__dica">
+                        @if (novas().invalidas.length) {
+                            Inválidas: {{ novas().invalidas.join(', ') }}
+                        } @else {
+                            {{ novas().validas.length }}
+                            {{ novas().validas.length === 1 ? 'aluno novo' : 'alunos novos' }}. Pode colar a lista da
+                            secretaria.
+                        }
+                    </p>
                 </div>
                 <div class="campo">
                     <label for="preparar-grupo">Perfil dos alunos novos</label>

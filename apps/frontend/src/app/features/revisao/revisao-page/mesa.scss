@@ -133,3 +133,43 @@
         transform: rotate(360deg);
     }
 }
+
+// Abas, aviso de linhas e notas da revisão (aqui para caber no limite de estilo da página).
+.revisao {
+    &__contador {
+        min-width: 1.25rem;
+        padding: 0 0.375rem;
+        border-radius: var(--radius-full);
+        background: var(--warning-soft);
+        color: var(--warning);
+        font-size: var(--text-xs);
+        line-height: 1.25rem;
+        text-align: center;
+    }
+
+    &__linhas {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        margin-top: 0.25rem;
+        color: var(--warning);
+        font-size: var(--text-sm);
+    }
+
+    &__sem-notas {
+        display: grid;
+        gap: 0.75rem;
+        justify-items: start;
+    }
+
+    &__link {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--primary);
+        font: inherit;
+        font-weight: var(--weight-semibold);
+        text-decoration: underline;
+        cursor: pointer;
+    }
+}

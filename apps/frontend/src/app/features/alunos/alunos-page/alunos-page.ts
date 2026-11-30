@@ -75,7 +75,7 @@ export class AlunosPage {
     protected async esquecer(): Promise<void> {
         const sim = await this.confirmacao.confirmar({
             titulo: 'Apagar os nomes deste computador?',
-            texto: 'Os alunos voltam a aparecer só pelo apelido. Exporte antes se quiser guardar a lista.',
+            texto: 'Os alunos voltam a aparecer só pela matrícula. Exporte antes se quiser guardar a lista.',
             confirmar: 'Apagar nomes',
             perigo: true,
         });

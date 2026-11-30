@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { CRITERIOS, Decisao, NovaRedacao, Redacao } from '../redacao.model';
+import { CRITERIOS, CRITERIOS_CONVENCIONAIS, Decisao, NovaRedacao, Redacao } from '../redacao.model';
 import { NotaValidada, RedacoesApi } from '../redacoes.api';
 import { corrigirSimulado } from './correcao-simulada';
 import { REDACOES_EXEMPLO } from './redacoes.exemplos';
@@ -74,6 +74,19 @@ export class RedacoesMockApi extends RedacoesApi {
             apontamentos: resultado.apontamentos,
             comentarioIa: resultado.comentario,
             comentarioProfessor: resultado.comentario,
+            // A modalidade convencional, com uma nota fixa por critério (só para os testes).
+            modalidade: 'convencional',
+            notas: CRITERIOS_CONVENCIONAIS.map((c) => ({
+                chave: c.chave,
+                titulo: c.titulo,
+                peso: 1,
+                notaMaxima: 10,
+                notaIa: 7,
+                justificativa: 'Nota de exemplo.',
+                melhorar: '',
+                sugestao: 'Revise o texto.',
+                notaProfessor: null,
+            })),
         });
     }
 
@@ -120,16 +133,16 @@ export class RedacoesMockApi extends RedacoesApi {
         return this.salvar({ ...this.buscarEmRevisao(id), comentarioProfessor: comentario });
     }
 
-    async validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
+    async validarNotas(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
         await esperar(LATENCIA_MS);
 
         const redacao = this.buscarEmRevisao(id);
-        const novas = new Map(notas.map((n) => [n.competencia, n.nota]));
+        const novas = new Map(notas.map((n) => [n.chave, n.nota]));
 
         return this.salvar({
             ...redacao,
-            notasEnem: (redacao.notasEnem ?? []).map((n) =>
-                novas.has(n.competencia) ? { ...n, notaProfessor: novas.get(n.competencia) ?? null } : n,
+            notas: (redacao.notas ?? []).map((n) =>
+                novas.has(n.chave) ? { ...n, notaProfessor: novas.get(n.chave) ?? null } : n,
             ),
         });
     }
@@ -143,8 +156,8 @@ export class RedacoesMockApi extends RedacoesApi {
             throw new Error('Ainda há apontamentos sem decisão do professor.');
         }
 
-        if (redacao.notasEnem?.some((n) => n.notaProfessor === null)) {
-            throw new Error('Valide as notas das competências do ENEM antes de registrar.');
+        if (redacao.notas?.some((n) => n.notaProfessor === null)) {
+            throw new Error('Valide as notas antes de registrar.');
         }
 
         return this.salvar({ ...redacao, status: 'devolvida', enviadaEm: new Date().toISOString() });

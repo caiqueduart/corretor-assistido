@@ -109,8 +109,8 @@ export class RedacoesHttpApi extends RedacoesApi {
         return this.obter(id);
     }
 
-    async validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
-        await this.chamar(this.http.put(`${base(id)}/notas-enem`, { notas }));
+    async validarNotas(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
+        await this.chamar(this.http.put(`${base(id)}/notas`, { notas }));
 
         return this.obter(id);
     }

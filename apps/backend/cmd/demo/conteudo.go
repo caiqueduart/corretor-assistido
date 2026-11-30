@@ -5,46 +5,46 @@ package main
 // e "cê"), para a revisão e as métricas terem o que mostrar.
 
 type alunoDemo struct {
-	apelido string
-	turma   string
-	grupo   string
-	nome    string // só para a lista de chamada local (fictício)
+	matricula string
+	turma     string
+	grupo     string
+	nome      string // só para a lista de chamada local (fictício)
 }
 
 var alunosDemo = []alunoDemo{
 	// 8º A
-	{"Ipê Lilás", "8º A", "Urbano", "Ana Clara Moreira"},
-	{"Onça Jade", "8º A", "Rural", "Bruno Henrique Lima"},
-	{"Capivara Anil", "8º A", "Urbano", "Carolina Duarte"},
-	{"Sabiá Coral", "8º A", "Migrante de outra região", "Davi Albuquerque"},
-	{"Jatobá Turquesa", "8º A", "Urbano", "Eduarda Nogueira"},
-	{"Tucano Âmbar", "8º A", "Rural", "Felipe Aragão"},
-	{"Bromélia Azul", "8º A", "Não informado", "Gabriela Prates"},
-	{"Quati Verde", "8º A", "Urbano", "Heitor Campos"},
-	{"Buriti Rosa", "8º A", "Bilíngue / outra língua materna", "Isabela Yamamoto"},
-	{"Tatu Ocre", "8º A", "Rural", "João Pedro Siqueira"},
+	{"2026081001", "8º A", "Urbano", "Ana Clara Moreira"},
+	{"2026081002", "8º A", "Rural", "Bruno Henrique Lima"},
+	{"2026081003", "8º A", "Urbano", "Carolina Duarte"},
+	{"2026081004", "8º A", "Migrante de outra região", "Davi Albuquerque"},
+	{"2026081005", "8º A", "Urbano", "Eduarda Nogueira"},
+	{"2026081006", "8º A", "Rural", "Felipe Aragão"},
+	{"2026081007", "8º A", "Não informado", "Gabriela Prates"},
+	{"2026081008", "8º A", "Urbano", "Heitor Campos"},
+	{"2026081009", "8º A", "Bilíngue / outra língua materna", "Isabela Yamamoto"},
+	{"2026081010", "8º A", "Rural", "João Pedro Siqueira"},
 	// 8º B
-	{"Arara Índigo", "8º B", "Rural", "Kauã Ferreira"},
-	{"Pequi Marfim", "8º B", "Quilombola", "Larissa Conceição"},
-	{"Boto Cinza", "8º B", "Urbano", "Matheus Rocha"},
-	{"Açaí Vinho", "8º B", "Quilombola", "Nicole Santana"},
-	{"Seriema Oliva", "8º B", "Rural", "Otávio Brandão"},
-	{"Ingá Lilás", "8º B", "Urbano", "Pietra Monteiro"},
-	{"Jabuti Coral", "8º B", "Migrante de outra região", "Rafael Ventura"},
-	{"Cajueiro Jade", "8º B", "Rural", "Sofia Bezerra"},
-	{"Garça Âmbar", "8º B", "Não informado", "Thiago Peixoto"},
-	{"Angico Azul", "8º B", "Quilombola", "Valentina Assis"},
+	{"2026082001", "8º B", "Rural", "Kauã Ferreira"},
+	{"2026082002", "8º B", "Quilombola", "Larissa Conceição"},
+	{"2026082003", "8º B", "Urbano", "Matheus Rocha"},
+	{"2026082004", "8º B", "Quilombola", "Nicole Santana"},
+	{"2026082005", "8º B", "Rural", "Otávio Brandão"},
+	{"2026082006", "8º B", "Urbano", "Pietra Monteiro"},
+	{"2026082007", "8º B", "Migrante de outra região", "Rafael Ventura"},
+	{"2026082008", "8º B", "Rural", "Sofia Bezerra"},
+	{"2026082009", "8º B", "Não informado", "Thiago Peixoto"},
+	{"2026082010", "8º B", "Quilombola", "Valentina Assis"},
 	// 9º A
-	{"Mandacaru Bordô", "9º A", "Rural", "Arthur Pimentel"},
-	{"Coruja Turquesa", "9º A", "Urbano", "Beatriz Fontes"},
-	{"Samaúma Verde", "9º A", "Urbano", "Caio Mendonça"},
-	{"Paca Rosa", "9º A", "Rural", "Daniela Freitas"},
-	{"Juazeiro Anil", "9º A", "Migrante de outra região", "Enzo Cardoso"},
-	{"Preguiça Oliva", "9º A", "Urbano", "Fernanda Lacerda"},
-	{"Orquídea Cinza", "9º A", "Bilíngue / outra língua materna", "Gustavo Okada"},
-	{"Cutia Índigo", "9º A", "Rural", "Helena Vasconcelos"},
-	{"Jequitibá Coral", "9º A", "Urbano", "Igor Tavares"},
-	{"Uirapuru Jade", "9º A", "Quilombola", "Júlia Nascimento"},
+	{"2026091001", "9º A", "Rural", "Arthur Pimentel"},
+	{"2026091002", "9º A", "Urbano", "Beatriz Fontes"},
+	{"2026091003", "9º A", "Urbano", "Caio Mendonça"},
+	{"2026091004", "9º A", "Rural", "Daniela Freitas"},
+	{"2026091005", "9º A", "Migrante de outra região", "Enzo Cardoso"},
+	{"2026091006", "9º A", "Urbano", "Fernanda Lacerda"},
+	{"2026091007", "9º A", "Bilíngue / outra língua materna", "Gustavo Okada"},
+	{"2026091008", "9º A", "Rural", "Helena Vasconcelos"},
+	{"2026091009", "9º A", "Urbano", "Igor Tavares"},
+	{"2026091010", "9º A", "Quilombola", "Júlia Nascimento"},
 }
 
 type propostaDemo struct {
@@ -54,7 +54,7 @@ type propostaDemo struct {
 	turmas    []string
 	prazoDias int // em relação a hoje
 	encerrada bool
-	enem      bool // avalia as competências do ENEM (o padrão do dissertativo-argumentativo)
+	enem      bool // modalidade ENEM; as demais usam a correção convencional
 	criadaHa  int  // dias atrás
 	frases    []string
 }
@@ -79,6 +79,7 @@ var propostasDemo = []propostaDemo{
 			"O governo deveria investir em estradas e em mais horários de onibus.",
 			"Cê imagina acordar cinco horas pra estudar e ainda chegar atrasado.",
 			"Uma solução seria criar linhas especiais para os estudantes da zona rural.",
+			"Dessa forma, a distância deixaria de ser um motivo para tantos jovens abandonarem os estudos no interior.",
 			"Porem, é difícil resolver isso sem ouvir quem mora longe da escola.",
 			"Alem disso, o preço da passagem pesa no orçamento das familias.",
 		},
@@ -172,6 +173,10 @@ var propostasDemo = []propostaDemo{
 			"Portanto, o Ministério da Educação deve incluir a educação midiática no currículo por meio de oficinas semanais, a fim de formar leitores críticos.",
 			"A mídia também precisa divulgar campanhas de checagem para que a população reconheça boatos.",
 			"Em suma, combater a desinformação é responsabilidade de toda a sociedade.",
+			"Segundo especialistas, quem aprende a checar fontes na escola compartilha menos boatos na vida adulta.",
+			"Além disso, os aplicativos de mensagem facilitam que uma mentira chegue a milhares de pessoas em poucos minutos.",
+			"Por outro lado, muitos jovens já desconfiam de notícias sem autor e procuram confirmar a informação em sites sérios.",
+			"Portanto, as famílias também devem conversar sobre o que circula nos grupos, para que ninguem caia em golpes.",
 		},
 	},
 }

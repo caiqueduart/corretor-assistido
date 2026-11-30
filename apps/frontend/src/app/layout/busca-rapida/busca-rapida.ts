@@ -56,7 +56,12 @@ export class BuscaRapida {
             ...(admin
                 ? [
                       pagina('usuarios', 'Usuários', '/admin/usuarios', 'escudo'),
-                      pagina('configuracao', 'Configuração da correção', '/admin/configuracao', 'escudo'),
+                      pagina(
+                          'configuracao',
+                          'Configurações (modalidades e critérios)',
+                          '/admin/configuracao',
+                          'escudo',
+                      ),
                       pagina('auditoria', 'Auditoria', '/admin/auditoria', 'escudo'),
                       pagina('metricas', 'Métricas da POC', '/admin/metricas', 'metricas'),
                   ]
@@ -64,6 +69,7 @@ export class BuscaRapida {
                       pagina('propostas', 'Propostas de redação', '/propostas', 'proposta'),
                       pagina('redacoes', 'Redações', '/redacoes', 'redacoes'),
                       pagina('importar', 'Importar redação', '/redacoes/nova', 'importar'),
+                      pagina('correcoes', 'Correções e notas', '/correcoes', 'selo'),
                       pagina('alunos', 'Alunos', '/alunos', 'alunos'),
                   ]),
         ];

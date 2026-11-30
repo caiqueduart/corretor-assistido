@@ -1,0 +1,168 @@
+<app-cabecalho-pagina
+    titulo="Correções"
+    descricao="As avaliações das redações: notas sugeridas pela IA, as que você validou e as devolutivas registradas."
+/>
+
+@if (redacoes.erroCarga(); as mensagem) {
+    <p class="aviso aviso--erro" role="alert">{{ mensagem }}</p>
+} @else if (!redacoes.carregado()) {
+    <div class="cartao"><app-esqueleto [quantidade]="6" rotulo="Carregando correções…" /></div>
+} @else if (!linhas().length) {
+    <div class="cartao">
+        <app-estado-vazio
+            icone="selo"
+            titulo="Nenhuma correção ainda"
+            texto="Quando a IA corrigir uma redação, as notas sugeridas aparecem aqui para você validar."
+        >
+            <a class="botao botao--primario" routerLink="/redacoes">Ir para Redações</a>
+        </app-estado-vazio>
+    </div>
+} @else {
+    <dl class="correcoes__resumo">
+        <div class="correcoes__indicador" [class.correcoes__indicador--alerta]="contagem().validar > 0">
+            <dt>Notas a validar</dt>
+            <dd class="correcoes__valor">{{ contagem().validar }}</dd>
+            <dd class="correcoes__explicacao">
+                {{ contagem().validar === 1 ? 'redação espera' : 'redações esperam' }} a sua validação.
+            </dd>
+        </div>
+        @for (m of medias(); track m.modalidade) {
+            <div class="correcoes__indicador">
+                <dt>Média {{ m.modalidade === 'enem' ? 'no ENEM' : 'convencional' }}</dt>
+                <dd class="correcoes__valor">
+                    {{ m.media }}<span class="correcoes__de">/{{ m.maximo }}</span>
+                </dd>
+                <dd class="correcoes__explicacao">
+                    {{ m.quantidade }} {{ m.quantidade === 1 ? 'redação validada' : 'redações validadas' }}.
+                </dd>
+            </div>
+        }
+        <div class="correcoes__indicador">
+            <dt>Devolutivas</dt>
+            <dd class="correcoes__valor">{{ contagem().devolvidas }}</dd>
+            <dd class="correcoes__explicacao">registradas para os alunos.</dd>
+        </div>
+    </dl>
+
+    <section class="cartao correcoes">
+        <div class="correcoes__abas" role="tablist" aria-label="Situação das correções">
+            @for (s of situacoes; track s.id) {
+                <button
+                    class="correcoes__aba"
+                    type="button"
+                    role="tab"
+                    [attr.aria-selected]="situacao() === s.id"
+                    (click)="situacao.set(s.id)"
+                >
+                    {{ s.rotulo }}
+                    <span class="correcoes__contador">{{ contagem()[s.id] }}</span>
+                </button>
+            }
+        </div>
+
+        <div class="correcoes__filtros">
+            <div class="campo correcoes__busca">
+                <label class="visualmente-oculto" for="correcoes-busca">Buscar</label>
+                <input
+                    id="correcoes-busca"
+                    type="search"
+                    placeholder="Buscar por matrícula, redação ou proposta"
+                    [value]="busca()"
+                    (input)="busca.set($any($event.target).value)"
+                />
+            </div>
+            <div class="campo">
+                <label class="visualmente-oculto" for="correcoes-modalidade">Modalidade</label>
+                <select
+                    id="correcoes-modalidade"
+                    [value]="modalidade()"
+                    (change)="modalidade.set($any($event.target).value)"
+                >
+                    <option value="">Todas as modalidades</option>
+                    <option value="enem">Modelo ENEM</option>
+                    <option value="convencional">Convencional</option>
+                </select>
+            </div>
+            @if (turmas().length > 1) {
+                <div class="campo">
+                    <label class="visualmente-oculto" for="correcoes-turma">Turma</label>
+                    <select id="correcoes-turma" [value]="turma()" (change)="turma.set($any($event.target).value)">
+                        <option value="">Todas as turmas</option>
+                        @for (t of turmas(); track t) {
+                            <option [value]="t">{{ t }}</option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+
+        <div class="tabela-folha correcoes__tabela">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Aluno</th>
+                        <th scope="col">Redação</th>
+                        <th scope="col">Modalidade</th>
+                        <th scope="col" class="correcoes__numero">Nota</th>
+                        <th scope="col">Situação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (linha of filtradas(); track linha.redacao.id) {
+                        <tr>
+                            <th scope="row">
+                                <a class="correcoes__link" [routerLink]="['/redacoes', linha.redacao.id]">{{
+                                    linha.aluno
+                                }}</a>
+                                <span class="correcoes__meta">{{ linha.redacao.turma }}</span>
+                            </th>
+                            <td>
+                                {{ linha.redacao.titulo }}
+                                <span class="correcoes__meta"
+                                    >{{ linha.proposta }} · {{ linha.quando | date: 'dd/MM' }}</span
+                                >
+                            </td>
+                            <td>
+                                <span class="etiqueta" [class.etiqueta--caneta]="linha.modalidade === 'enem'">
+                                    {{ rotuloModalidade[linha.modalidade] }}
+                                </span>
+                            </td>
+                            <td class="correcoes__numero">
+                                <strong [class.correcoes__sugerida]="!linha.validada">{{ linha.nota }}</strong>
+                                <span class="correcoes__de">/{{ linha.maximo }}</span>
+                                @if (!linha.validada) {
+                                    <span class="correcoes__meta">sugestão da IA</span>
+                                }
+                            </td>
+                            <td>
+                                @if (linha.redacao.status === 'devolvida') {
+                                    <span class="etiqueta etiqueta--sucesso">Devolvida</span>
+                                } @else if (linha.pendentes) {
+                                    <span class="etiqueta etiqueta--marca-texto">
+                                        {{
+                                            linha.pendentes === 1
+                                                ? '1 nota a validar'
+                                                : linha.pendentes + ' notas a validar'
+                                        }}
+                                    </span>
+                                } @else {
+                                    <span class="etiqueta etiqueta--caneta">Notas validadas</span>
+                                }
+                            </td>
+                        </tr>
+                    } @empty {
+                        <tr>
+                            <td colspan="5" class="tabela-folha__vazio">
+                                Nenhuma correção com esses filtros.
+                                <button class="botao botao--discreto botao--pequeno" type="button" (click)="limpar()">
+                                    <app-icone nome="recusar" />
+                                    Limpar filtros
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

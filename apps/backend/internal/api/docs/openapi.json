@@ -145,7 +145,9 @@
                 "properties": {
                   "criterios": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/CriterioID" } },
                   "grupos": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "example": ["Urbano", "Rural"] },
-                  "limiar_vies": { "type": "integer", "minimum": 5, "maximum": 50, "description": "Pontos percentuais acima da discordância geral que disparam o alerta de viés." }
+                  "limiar_vies": { "type": "integer", "minimum": 5, "maximum": 50, "description": "Pontos percentuais acima da discordância geral que disparam o alerta de viés." },
+                  "modalidade_padrao": { "type": "string", "enum": ["enem", "convencional"], "description": "Opcional: ausente mantém a atual." },
+                  "pesos_convencionais": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 3 }, "description": "Opcional: peso de cada critério convencional (0 desliga; ao menos 2 ligados)." }
                 }
               }
             }
@@ -585,13 +587,13 @@
         }
       }
     },
-    "/api/textos/{id}/notas-enem": {
+    "/api/textos/{id}/notas": {
       "parameters": [{ "$ref": "#/components/parameters/Id" }],
       "put": {
         "tags": ["Correção e revisão"],
-        "summary": "Validar notas das competências do ENEM",
-        "description": "Só `professor`. Só com o texto em `revisao`. `nota` null desfaz a validação. Para enviar a devolutiva, as cinco notas precisam estar validadas.",
-        "operationId": "validarNotasEnem",
+        "summary": "Validar as notas por item",
+        "description": "Só `professor`. Só com o texto em `revisao`. Vale para as duas modalidades: competências do ENEM (`c1`..`c5`, notas 0, 40, ..., 200) e critérios da correção convencional (0 a 10). `nota` null desfaz a validação. Para enviar a devolutiva, todas as notas precisam estar validadas.",
+        "operationId": "validarNotas",
         "requestBody": {
           "required": true,
           "content": {
@@ -606,30 +608,27 @@
                     "minItems": 1,
                     "items": {
                       "type": "object",
-                      "required": ["competencia", "nota"],
-                      "properties": {
-                        "competencia": { "type": "integer", "minimum": 1, "maximum": 5 },
-                        "nota": { "type": "integer", "enum": [0, 40, 80, 120, 160, 200], "nullable": true }
-                      }
+                      "required": ["chave", "nota"],
+                      "properties": { "chave": { "type": "string", "example": "c1" }, "nota": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true } }
                     }
                   }
                 }
               },
-              "example": { "notas": [{ "competencia": 1, "nota": 160 }, { "competencia": 5, "nota": 120 }] }
+              "example": { "notas": [{ "chave": "c1", "nota": 160 }, { "chave": "c5", "nota": 120 }] }
             }
           }
         },
         "responses": {
           "200": {
             "description": "Notas atualizadas.",
-            "content": { "application/json": { "schema": { "type": "object", "properties": { "notas_enem": { "type": "array", "items": { "$ref": "#/components/schemas/NotaEnem" } } } } } }
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "notas": { "type": "array", "items": { "$ref": "#/components/schemas/Nota" } } } } } }
           },
           "400": { "$ref": "#/components/responses/Erro" },
           "401": { "$ref": "#/components/responses/NaoAutenticado" },
           "403": { "$ref": "#/components/responses/SemPermissao" },
           "404": { "$ref": "#/components/responses/NaoEncontrado" },
-          "409": { "description": "`estado_invalido`: texto fora de `revisao` ou sem nota sugerida para a competência.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "422": { "description": "`notas_obrigatorias`, `competencia_invalida` ou `nota_invalida`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
+          "409": { "description": "`estado_invalido`: texto fora de `revisao`, sem notas sugeridas ou com item de outra modalidade.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
+          "422": { "description": "`notas_obrigatorias` ou `nota_invalida` (fora da escala da modalidade).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
         }
       }
     },
@@ -853,7 +852,7 @@
       "post": {
         "tags": ["Aluno"],
         "summary": "Entrar com o código",
-        "description": "Público. Devolve o apelido, as propostas abertas da turma (com a entrega do aluno, se houver) e as devolutivas já enviadas pelo professor.",
+        "description": "Público. Devolve a matrícula, as propostas abertas da turma (com a entrega do aluno, se houver) e as devolutivas já enviadas pelo professor.",
         "operationId": "acessoAluno",
         "security": [],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["codigo"], "properties": { "codigo": { "type": "string" } } } } } },
@@ -1008,11 +1007,13 @@
       },
       "Configuracao": {
         "type": "object",
-        "required": ["criterios", "grupos", "limiar_vies", "atualizado_em", "atualizado_por"],
+        "required": ["criterios", "grupos", "limiar_vies", "modalidade_padrao", "pesos_convencionais", "atualizado_em", "atualizado_por"],
         "properties": {
           "criterios": { "type": "array", "items": { "$ref": "#/components/schemas/CriterioID" } },
           "grupos": { "type": "array", "items": { "type": "string" }, "description": "Perfis sociolinguísticos. O primeiro é sempre \"Não informado\"." },
           "limiar_vies": { "type": "integer" },
+          "modalidade_padrao": { "type": "string", "enum": ["enem", "convencional"], "description": "Modalidade das propostas novas." },
+          "pesos_convencionais": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 3 }, "description": "Peso de cada critério convencional; 0 desliga. Ao menos 2 ligados." },
           "atualizado_em": { "type": "string", "format": "date-time" },
           "atualizado_por": { "type": "string", "nullable": true }
         }
@@ -1083,21 +1084,26 @@
           "decidido_em": { "type": "string", "format": "date-time", "nullable": true }
         }
       },
-      "NotaEnem": {
+      "Nota": {
         "type": "object",
-        "required": ["competencia", "nota_ia", "justificativa", "nota_professor", "decidido_por", "decidido_em"],
+        "required": ["chave", "titulo", "peso", "nota_maxima", "nota_ia", "justificativa", "melhorar", "sugestao", "nota_professor", "decidido_por", "decidido_em"],
         "properties": {
-          "competencia": { "type": "integer", "minimum": 1, "maximum": 5 },
-          "nota_ia": { "type": "integer", "enum": [0, 40, 80, 120, 160, 200], "description": "Sugestão da IA (ou das regras do motor simulado)." },
+          "chave": { "type": "string", "description": "`c1`..`c5` (competências do ENEM) ou o critério convencional (`gramatica`, `coesao`, `coerencia`, `argumentacao`, `estrutura`, `clareza`)." },
+          "titulo": { "type": "string" },
+          "peso": { "type": "integer", "description": "Peso na média da correção convencional." },
+          "nota_maxima": { "type": "integer", "enum": [10, 200] },
+          "nota_ia": { "type": "integer", "description": "Sugestão da IA (ou das regras do motor simulado)." },
           "justificativa": { "type": "string" },
-          "nota_professor": { "type": "integer", "enum": [0, 40, 80, 120, 160, 200], "nullable": true, "description": "Nota validada; só ela chega ao estudante." },
+          "melhorar": { "type": "string", "description": "Erros e pontos a melhorar no item." },
+          "sugestao": { "type": "string", "description": "Sugestão de melhoria para o estudante." },
+          "nota_professor": { "type": "integer", "nullable": true, "description": "Nota validada; só ela chega ao estudante." },
           "decidido_por": { "type": "string", "nullable": true },
           "decidido_em": { "type": "string", "format": "date-time", "nullable": true }
         }
       },
       "Texto": {
         "type": "object",
-        "required": ["id", "aluno_codigo", "turma", "grupo", "titulo", "versao", "origem_id", "proposta_id", "origem", "conteudo", "status", "consentimento", "exemplo", "motor", "criterios_usados", "comentario_ia", "comentario_professor", "descartados", "erro_correcao", "criado_por", "criado_em", "atualizado_em", "avaliado_em", "enviado_em", "enviado_por", "palavras", "total_apontamentos", "pendentes", "enem"],
+        "required": ["id", "aluno_codigo", "turma", "grupo", "titulo", "versao", "origem_id", "proposta_id", "origem", "conteudo", "status", "consentimento", "exemplo", "motor", "criterios_usados", "comentario_ia", "comentario_professor", "descartados", "erro_correcao", "criado_por", "criado_em", "atualizado_em", "avaliado_em", "enviado_em", "enviado_por", "palavras", "total_apontamentos", "pendentes", "notas_pendentes", "linhas", "modalidade"],
         "properties": {
           "id": { "type": "string" },
           "aluno_codigo": { "type": "string" },
@@ -1128,8 +1134,10 @@
           "palavras": { "type": "integer" },
           "total_apontamentos": { "type": "integer" },
           "pendentes": { "type": "integer", "description": "Apontamentos ainda sem decisão." },
-          "enem": { "type": "boolean", "description": "A proposta da redação avalia as competências do ENEM." },
-          "notas_enem": { "type": "array", "items": { "$ref": "#/components/schemas/NotaEnem" }, "description": "Presente ao obter um texto corrigido com a avaliação do ENEM." }
+          "notas_pendentes": { "type": "integer", "description": "Notas ainda sem validação do professor." },
+          "linhas": { "type": "integer", "description": "Estimativa de linhas na folha de redação (o modelo ENEM pede de 20 a 30)." },
+          "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Da proposta; redações avulsas usam a convencional." },
+          "notas": { "type": "array", "items": { "$ref": "#/components/schemas/Nota" }, "description": "Presente ao obter um texto corrigido." }
         }
       },
       "ResultadoImportacao": {
@@ -1184,12 +1192,30 @@
           "texto_corrigido": { "type": "string", "description": "Conteúdo com as correções validadas aplicadas." },
           "segmentos": { "type": "array", "items": { "$ref": "#/components/schemas/Segmento" }, "description": "Texto em pedaços, para destacar as correções." },
           "para_reescrita": { "type": "array", "items": { "$ref": "#/components/schemas/ItemReescrita" } },
-          "notas_enem": {
-            "type": "array",
-            "description": "Só as notas validadas pelo professor. Ausente fora do ENEM.",
-            "items": { "type": "object", "required": ["competencia", "titulo", "nota"], "properties": { "competencia": { "type": "integer" }, "titulo": { "type": "string" }, "nota": { "type": "integer" } } }
-          },
-          "nota_enem_total": { "type": "integer", "maximum": 1000 }
+          "avaliacao": {
+            "type": "object",
+            "description": "Só com todas as notas validadas pelo professor.",
+            "properties": {
+              "modalidade": { "type": "string", "enum": ["enem", "convencional"] },
+              "nota": { "type": "number", "description": "Soma (ENEM, até 1000) ou média ponderada (convencional, 0 a 10)." },
+              "nota_maxima": { "type": "integer", "enum": [10, 1000] },
+              "notas": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "chave": { "type": "string" },
+                    "titulo": { "type": "string" },
+                    "nota": { "type": "integer" },
+                    "nota_maxima": { "type": "integer" },
+                    "justificativa": { "type": "string" },
+                    "melhorar": { "type": "string" },
+                    "sugestao": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "CodigoAcesso": {
@@ -1206,7 +1232,7 @@
       },
       "Proposta": {
         "type": "object",
-        "required": ["id", "tema", "genero", "enunciado", "turmas", "prazo", "encerrada", "enem", "criado_por", "criado_em", "atualizado_em", "contagem"],
+        "required": ["id", "tema", "genero", "enunciado", "turmas", "prazo", "encerrada", "modalidade", "criado_por", "criado_em", "atualizado_em", "contagem"],
         "properties": {
           "id": { "type": "string" },
           "tema": { "type": "string" },
@@ -1215,7 +1241,7 @@
           "turmas": { "type": "array", "items": { "type": "string" } },
           "prazo": { "type": "string", "format": "date", "nullable": true, "description": "Informativo: não bloqueia importações." },
           "encerrada": { "type": "boolean" },
-          "enem": { "type": "boolean", "description": "Avalia as competências do ENEM nas redações da proposta." },
+          "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Modalidade de correção das redações da proposta." },
           "criado_por": { "type": "string", "nullable": true },
           "criado_em": { "type": "string", "format": "date-time" },
           "atualizado_em": { "type": "string", "format": "date-time" },
@@ -1241,7 +1267,7 @@
           "turmas": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "string", "maxLength": 30 } },
           "prazo": { "type": "string", "format": "date", "nullable": true },
           "encerrada": { "type": "boolean" },
-          "enem": { "type": "boolean", "description": "Liga a avaliação pelas competências do ENEM. Ausente na criação: ligada só no Dissertativo-argumentativo." }
+          "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Ausente na criação: a modalidade padrão da configuração." }
         },
         "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo", "turmas": ["8º A", "8º B"], "prazo": "2026-12-10" }
       },
@@ -1286,7 +1312,7 @@
       },
       "Metricas": {
         "type": "object",
-        "required": ["discordancia_geral", "apontamentos_decididos", "por_criterio", "equidade", "versoes", "reducao_media", "total_textos", "concluidos", "limiar_vies", "enem"],
+        "required": ["discordancia_geral", "apontamentos_decididos", "por_criterio", "equidade", "versoes", "reducao_media", "total_textos", "concluidos", "limiar_vies", "avaliacoes"],
         "properties": {
           "discordancia_geral": { "type": "integer", "nullable": true, "description": "Percentual dos apontamentos decididos que o professor recusou ou editou." },
           "apontamentos_decididos": { "type": "integer" },
@@ -1297,27 +1323,31 @@
           "total_textos": { "type": "integer" },
           "concluidos": { "type": "integer" },
           "limiar_vies": { "type": "integer" },
-          "enem": {
-            "type": "object",
-            "nullable": true,
-            "description": "Notas IA × professor nas redações com as cinco competências validadas.",
-            "properties": {
-              "redacoes": { "type": "integer" },
-              "media_total_ia": { "type": "integer" },
-              "media_total_professor": { "type": "integer" },
-              "concordancia": { "type": "integer", "nullable": true, "description": "% de notas iguais." },
-              "competencias": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "competencia": { "type": "integer" },
-                    "titulo": { "type": "string" },
-                    "avaliadas": { "type": "integer" },
-                    "media_ia": { "type": "integer" },
-                    "media_professor": { "type": "integer" },
-                    "concordancia": { "type": "integer", "nullable": true },
-                    "diferenca_media": { "type": "integer", "description": "Média de |IA − professor|, em pontos." }
+          "avaliacoes": {
+            "type": "array",
+            "description": "Por modalidade: notas IA × professor nas redações com todas as notas validadas.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "modalidade": { "type": "string", "enum": ["enem", "convencional"] },
+                "redacoes": { "type": "integer" },
+                "nota_maxima": { "type": "integer" },
+                "media_ia": { "type": "number" },
+                "media_professor": { "type": "number" },
+                "concordancia": { "type": "integer", "nullable": true, "description": "% de notas iguais." },
+                "itens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "chave": { "type": "string" },
+                      "titulo": { "type": "string" },
+                      "avaliadas": { "type": "integer" },
+                      "media_ia": { "type": "number" },
+                      "media_professor": { "type": "number" },
+                      "concordancia": { "type": "integer", "nullable": true },
+                      "diferenca_media": { "type": "number", "description": "Média de |IA − professor|, em pontos." }
+                    }
                   }
                 }
               }

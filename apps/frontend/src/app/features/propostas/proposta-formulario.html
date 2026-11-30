@@ -23,7 +23,7 @@
         <div class="formulario__grade">
             <div class="campo">
                 <label for="proposta-genero">Gênero textual</label>
-                <select id="proposta-genero" formControlName="genero" (change)="aoMudarGenero()">
+                <select id="proposta-genero" formControlName="genero">
                     @for (genero of generos(); track genero) {
                         <option [value]="genero">{{ genero }}</option>
                     }
@@ -82,15 +82,27 @@
             ></textarea>
         </div>
 
-        <label class="escolha">
-            <input type="checkbox" formControlName="enem" />
-            <span class="escolha__textos">
-                <span class="escolha__titulo">Avaliar pelas competências do ENEM</span>
-                <span class="escolha__dica">
-                    A IA sugere uma nota de 0 a 200 em cada uma das 5 competências, e você valida antes da devolutiva.
+        <fieldset class="formulario__modalidades">
+            <legend class="campo__rotulo">Modalidade de correção</legend>
+            <label class="escolha">
+                <input type="radio" value="enem" formControlName="modalidade" />
+                <span class="escolha__textos">
+                    <span class="escolha__titulo">Modelo ENEM</span>
+                    <span class="escolha__dica"
+                        >5 competências de 0 a 200, nota até 1000. Texto de 20 a 30 linhas.</span
+                    >
                 </span>
-            </span>
-        </label>
+            </label>
+            <label class="escolha">
+                <input type="radio" value="convencional" formControlName="modalidade" />
+                <span class="escolha__textos">
+                    <span class="escolha__titulo">Correção convencional</span>
+                    <span class="escolha__dica">
+                        Gramática, coesão, coerência, argumentação, estrutura e clareza, de 0 a 10.
+                    </span>
+                </span>
+            </label>
+        </fieldset>
 
         @if (erro(); as mensagem) {
             <p class="aviso aviso--erro" role="alert">{{ mensagem }}</p>

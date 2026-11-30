@@ -58,68 +58,189 @@ export interface Redacao {
     readonly propostaId?: string | null;
     /** Quem enviou: o professor (importação) ou o próprio aluno (código de acesso). */
     readonly origem?: 'professor' | 'aluno';
-    /** A proposta avalia as competências do ENEM. */
-    readonly enem?: boolean;
-    /** Notas por competência: a IA sugere, o professor valida. Vazio fora do ENEM ou antes da correção. */
-    readonly notasEnem?: readonly NotaEnem[];
+    /** Modalidade de correção (da proposta; avulsas usam a convencional). */
+    readonly modalidade?: Modalidade;
+    /** Notas por item: a IA sugere, o professor valida. Vazio antes da correção. */
+    readonly notas?: readonly NotaItem[];
+    /** Estimativa de linhas na folha de redação. */
+    readonly linhas?: number;
 }
 
-export interface NotaEnem {
-    /** 1 a 5. */
-    readonly competencia: number;
+export type Modalidade = 'enem' | 'convencional';
+
+export const ROTULO_MODALIDADE: Readonly<Record<Modalidade, string>> = {
+    enem: 'ENEM',
+    convencional: 'Convencional',
+};
+
+/** Nota de uma competência do ENEM ou de um critério da correção convencional. */
+export interface NotaItem {
+    /** c1..c5 (ENEM) ou o critério convencional (gramatica, coesao...). */
+    readonly chave: string;
+    readonly titulo: string;
+    /** Peso na média da correção convencional. */
+    readonly peso: number;
+    /** 200 (ENEM) ou 10 (convencional). */
+    readonly notaMaxima: number;
     readonly notaIa: number;
-    /** Por que a IA sugeriu a nota (para o professor). */
+    /** Por que a IA sugeriu a nota. */
     readonly justificativa: string;
+    /** Erros e pontos a melhorar. */
+    readonly melhorar: string;
+    /** Sugestão de melhoria para o aluno. */
+    readonly sugestao: string;
     /** Nota validada pelo professor; só ela chega ao aluno. */
     readonly notaProfessor: number | null;
 }
 
-export interface Competencia {
-    readonly numero: number;
+export interface ItemAvaliacao {
+    readonly chave: string;
     readonly titulo: string;
     readonly descricao: string;
 }
 
 /** As cinco competências da matriz de referência do ENEM (mesma lista do back-end). */
-export const COMPETENCIAS_ENEM: readonly Competencia[] = [
-    { numero: 1, titulo: 'Norma-padrão', descricao: 'Domínio da modalidade escrita formal da língua portuguesa.' },
+export const COMPETENCIAS_ENEM: readonly ItemAvaliacao[] = [
+    { chave: 'c1', titulo: 'Norma-padrão', descricao: 'Domínio da modalidade escrita formal da língua portuguesa.' },
     {
-        numero: 2,
+        chave: 'c2',
         titulo: 'Tema e tipo textual',
         descricao: 'Compreensão da proposta e desenvolvimento do tema no texto dissertativo-argumentativo.',
     },
     {
-        numero: 3,
+        chave: 'c3',
         titulo: 'Argumentação',
         descricao: 'Seleção, relação, organização e interpretação de informações em defesa de um ponto de vista.',
     },
     {
-        numero: 4,
+        chave: 'c4',
         titulo: 'Coesão',
         descricao: 'Conhecimento dos mecanismos linguísticos para a construção da argumentação.',
     },
     {
-        numero: 5,
+        chave: 'c5',
         titulo: 'Proposta de intervenção',
         descricao: 'Proposta de intervenção para o problema, respeitando os direitos humanos.',
     },
 ];
 
-/** Níveis oficiais de cada competência. */
-export const NIVEIS_ENEM: readonly number[] = [0, 40, 80, 120, 160, 200];
+/** Critérios da correção convencional (mesma lista do back-end). */
+export const CRITERIOS_CONVENCIONAIS: readonly ItemAvaliacao[] = [
+    {
+        chave: 'gramatica',
+        titulo: 'Gramática e ortografia',
+        descricao: 'Norma-padrão: ortografia, acentuação, concordância, regência e pontuação.',
+    },
+    {
+        chave: 'coesao',
+        titulo: 'Coesão textual',
+        descricao: 'Ligação entre frases e parágrafos, com conectivos e retomadas.',
+    },
+    {
+        chave: 'coerencia',
+        titulo: 'Coerência',
+        descricao: 'Ideias que fazem sentido juntas, sem contradições, fiéis ao tema.',
+    },
+    {
+        chave: 'argumentacao',
+        titulo: 'Argumentação',
+        descricao: 'Ponto de vista claro, sustentado por argumentos, exemplos e dados.',
+    },
+    {
+        chave: 'estrutura',
+        titulo: 'Estrutura textual',
+        descricao: 'Introdução, desenvolvimento e conclusão adequados ao gênero, em parágrafos.',
+    },
+    {
+        chave: 'clareza',
+        titulo: 'Clareza e organização',
+        descricao: 'Frases claras e ideias numa ordem fácil de acompanhar.',
+    },
+];
 
-export function tituloCompetencia(numero: number): string {
-    return COMPETENCIAS_ENEM.find((c) => c.numero === numero)?.titulo ?? `Competência ${numero}`;
+export function descricaoItem(chave: string): string {
+    return [...COMPETENCIAS_ENEM, ...CRITERIOS_CONVENCIONAIS].find((i) => i.chave === chave)?.descricao ?? '';
 }
 
-/** Soma das notas (0 a 1000). Com `validadas`, usa só as notas do professor. */
-export function totalEnem(notas: readonly NotaEnem[], validadas = true): number {
-    return notas.reduce((soma, n) => soma + (validadas ? (n.notaProfessor ?? 0) : n.notaIa), 0);
+/** Notas aceitas no item: níveis oficiais do ENEM (0, 40, ..., 200) ou 0 a 10. */
+export function niveisDe(notaMaxima: number): number[] {
+    const passo = notaMaxima === 200 ? 40 : 1;
+
+    return Array.from({ length: notaMaxima / passo + 1 }, (_, i) => i * passo);
 }
 
-/** Competências que ainda esperam a validação do professor. */
+export function modalidadeDasNotas(notas: readonly NotaItem[]): Modalidade {
+    return notas[0]?.notaMaxima === 200 ? 'enem' : 'convencional';
+}
+
+export interface TotalNotas {
+    readonly valor: number;
+    /** 1000 (ENEM) ou 10 (convencional). */
+    readonly maximo: number;
+    /** Todas as notas usadas estão disponíveis (com `doProfessor`, todas validadas). */
+    readonly completo: boolean;
+}
+
+/** Soma no ENEM (até 1000); média ponderada na convencional (0 a 10, uma casa). Igual ao back-end. */
+export function totalNotas(notas: readonly NotaItem[], doProfessor = true): TotalNotas {
+    const enem = modalidadeDasNotas(notas) === 'enem';
+    let soma = 0;
+    let pesos = 0;
+    let completo = notas.length > 0;
+
+    for (const n of notas) {
+        const valor = doProfessor ? n.notaProfessor : n.notaIa;
+
+        if (valor === null) {
+            completo = false;
+            continue;
+        }
+
+        const peso = enem ? 1 : Math.max(n.peso, 1);
+        soma += valor * peso;
+        pesos += peso;
+    }
+
+    if (enem) {
+        return { valor: soma, maximo: 1000, completo };
+    }
+
+    return { valor: pesos ? Math.round((soma / pesos) * 10) / 10 : 0, maximo: 10, completo: completo && pesos > 0 };
+}
+
+/** "720" no ENEM; "7,5" na convencional. */
+export function formatarNota(valor: number, maximo: number): string {
+    return maximo <= 10 ? valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : String(Math.round(valor));
+}
+
+/** Notas que ainda esperam a validação do professor. */
 export function notasPendentes(redacao: Redacao): number {
-    return (redacao.notasEnem ?? []).filter((n) => n.notaProfessor === null).length;
+    return (redacao.notas ?? []).filter((n) => n.notaProfessor === null).length;
+}
+
+/** A folha de redação do ENEM tem 30 linhas; abaixo de 20 o texto fica curto. */
+export const LINHAS_ENEM = { minimo: 20, maximo: 30 } as const;
+
+/** Estima as linhas na folha (como o back-end): cada parágrafo começa numa linha nova, ~70 caracteres por linha. */
+export function contarLinhas(texto: string): number {
+    return texto
+        .split('\n')
+        .map((p) => [...p.trim()].length)
+        .filter((n) => n > 0)
+        .reduce((total, n) => total + Math.ceil(n / 70), 0);
+}
+
+/** Aviso do limite de linhas do ENEM, ou null quando está dentro. */
+export function avisoLinhas(linhas: number): string | null {
+    if (linhas < LINHAS_ENEM.minimo) {
+        return `O texto ocupa cerca de ${linhas} ${linhas === 1 ? 'linha' : 'linhas'}; o modelo ENEM pede no mínimo ${LINHAS_ENEM.minimo}.`;
+    }
+
+    if (linhas > LINHAS_ENEM.maximo) {
+        return `O texto ocupa cerca de ${linhas} linhas; a folha do ENEM tem ${LINHAS_ENEM.maximo}, e o que passa não é considerado.`;
+    }
+
+    return null;
 }
 
 export interface NovaRedacao {

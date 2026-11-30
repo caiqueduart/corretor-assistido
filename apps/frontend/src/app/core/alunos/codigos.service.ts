@@ -112,7 +112,7 @@ table{border-collapse:collapse;width:100%;margin-top:1rem}td,th{border:1px solid
 th{background:#f4f4f5;font-size:.8rem;text-transform:uppercase}.c{font-family:ui-monospace,Consolas,monospace;font-size:1.1rem;letter-spacing:.1em}</style>
 </head><body><h1>Códigos de acesso dos alunos</h1>
 <p>Entregue a cada aluno o seu código. Ele envia a redação em <strong>${esc(location.origin)}/aluno</strong>. Guarde esta lista: os códigos não aparecem de novo no sistema.</p>
-<table><thead><tr><th>Nome (só neste computador)</th><th>Apelido</th><th>Turma</th><th>Código</th></tr></thead><tbody>${linhas}</tbody></table>
+<table><thead><tr><th>Nome (só neste computador)</th><th>Matrícula</th><th>Turma</th><th>Código</th></tr></thead><tbody>${linhas}</tbody></table>
 <script>window.print()</script></body></html>`);
     janela.document.close();
 }

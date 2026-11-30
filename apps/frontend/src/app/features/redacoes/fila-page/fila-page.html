@@ -103,6 +103,9 @@
                                     @if (aba() === 'todas') {
                                         <span class="etiqueta">{{ rotuloStatus[redacao.status] }}</span>
                                     }
+                                    @if (redacao.modalidade === 'enem') {
+                                        <span class="etiqueta etiqueta--caneta">ENEM</span>
+                                    }
                                     @if (redacao.exemplo) {
                                         <span class="etiqueta">Exemplo</span>
                                     }
@@ -125,6 +128,9 @@
                                     </span>
                                 } @else if (redacao.status === 'devolvida') {
                                     <span class="lista__detalhe">
+                                        @if (item.nota) {
+                                            <strong class="fila__nota">Nota {{ item.nota }}</strong> ·
+                                        }
                                         Registrada em {{ redacao.enviadaEm | date: "dd/MM 'às' HH:mm" }}
                                     </span>
                                 } @else {

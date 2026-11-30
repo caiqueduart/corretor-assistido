@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 
 import { contarDecisoes } from '../../../core/redacoes/analise';
-import { Redacao, StatusRedacao, contarPalavras } from '../../../core/redacoes/redacao.model';
+import { Redacao, StatusRedacao, contarPalavras, formatarNota, totalNotas } from '../../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../../core/ui/avisos.service';
 import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagina';
@@ -135,9 +135,12 @@ export class FilaPage {
             .filter((r) => this.abaAtual().status.includes(r.status))
             .map((redacao) => {
                 const decisoes = contarDecisoes(redacao.apontamentos);
+                const total = totalNotas(redacao.notas ?? []);
 
                 return {
                     redacao,
+                    /** Nota final, só quando todas as notas foram validadas. */
+                    nota: total.completo ? `${formatarNota(total.valor, total.maximo)}/${total.maximo}` : null,
                     feitas: decisoes.total - decisoes.pendentes,
                     total: decisoes.total,
                     palavras: contarPalavras(redacao.conteudo),

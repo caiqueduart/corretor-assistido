@@ -1,4 +1,4 @@
-import { Apontamento, Decisao, NotaEnem, Redacao, StatusRedacao } from './redacao.model';
+import { Apontamento, Decisao, Modalidade, NotaItem, Redacao, StatusRedacao } from './redacao.model';
 
 /** Formatos do back-end (snake_case). Só os campos que a interface usa. */
 export type StatusApi = 'pendente' | 'corrigindo' | 'revisao' | 'concluido';
@@ -36,22 +36,33 @@ export interface TextoApi {
     readonly criado_em: string;
     readonly enviado_em: string | null;
     readonly apontamentos?: readonly ApontamentoApi[];
-    readonly enem?: boolean;
-    readonly notas_enem?: readonly NotaEnemApi[];
+    readonly modalidade?: Modalidade;
+    readonly linhas?: number;
+    readonly notas?: readonly NotaApi[];
 }
 
-export interface NotaEnemApi {
-    readonly competencia: number;
+export interface NotaApi {
+    readonly chave: string;
+    readonly titulo: string;
+    readonly peso: number;
+    readonly nota_maxima: number;
     readonly nota_ia: number;
     readonly justificativa: string;
+    readonly melhorar: string;
+    readonly sugestao: string;
     readonly nota_professor: number | null;
 }
 
-export function deNotaEnemApi(n: NotaEnemApi): NotaEnem {
+export function deNotaApi(n: NotaApi): NotaItem {
     return {
-        competencia: n.competencia,
+        chave: n.chave,
+        titulo: n.titulo,
+        peso: n.peso,
+        notaMaxima: n.nota_maxima,
         notaIa: n.nota_ia,
         justificativa: n.justificativa,
+        melhorar: n.melhorar,
+        sugestao: n.sugestao,
         notaProfessor: n.nota_professor,
     };
 }
@@ -108,7 +119,8 @@ export function deTextoApi(t: TextoApi): Redacao {
         enviadaEm: t.enviado_em,
         exemplo: t.exemplo,
         erroCorrecao: t.erro_correcao || undefined,
-        enem: t.enem ?? false,
-        notasEnem: (t.notas_enem ?? []).map(deNotaEnemApi),
+        modalidade: t.modalidade ?? 'convencional',
+        linhas: t.linhas ?? 0,
+        notas: (t.notas ?? []).map(deNotaApi),
     };
 }

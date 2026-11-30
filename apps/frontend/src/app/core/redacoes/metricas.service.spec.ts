@@ -44,35 +44,56 @@ describe('MetricasService com a configuração do admin', () => {
         expect(metricas.devolutivas().total).toBe(total);
     });
 
-    it('compara as notas do ENEM da IA e do professor só com as cinco competências validadas', async () => {
+    it('compara as notas da IA e do professor por modalidade, só com todas as notas validadas', async () => {
         const metricas = await montar(['Ortografia', 'Pontuação'], 15);
-        expect(metricas.enem()).toBeNull();
+        expect(metricas.avaliacoes()).toEqual([]);
 
         const api = TestBed.inject(RedacoesApi) as RedacoesMockApi;
         const servico = TestBed.inject(RedacoesService);
-        const emRevisao = servico.redacoes().find((r) => r.status === 'em-revisao')!;
-        const notas = [1, 2, 3, 4, 5].map((competencia) => ({
-            competencia,
-            notaIa: 120,
+        const [primeira, segunda] = servico
+            .redacoes()
+            .filter((r) => r.status === 'em-revisao' || r.status === 'devolvida');
+        const nota = (chave: string, notaMaxima: number, notaIa: number, notaProfessor: number | null, peso = 1) => ({
+            chave,
+            titulo: chave,
+            peso,
+            notaMaxima,
+            notaIa,
             justificativa: '',
-            notaProfessor: competencia === 5 ? 80 : 120,
-        }));
+            melhorar: '',
+            sugestao: '',
+            notaProfessor,
+        });
+        const enem = ['c1', 'c2', 'c3', 'c4', 'c5'].map((c) => nota(c, 200, 120, c === 'c5' ? 80 : 120));
+        const convencional = [nota('gramatica', 10, 8, 6, 2), nota('coesao', 10, 5, 5)];
         (api as unknown as { redacoes: unknown[] }).redacoes = servico
             .redacoes()
-            .map((r) => (r.id === emRevisao.id ? { ...r, enem: true, notasEnem: notas } : r));
+            .map((r) =>
+                r.id === primeira.id
+                    ? { ...r, modalidade: 'enem', notas: enem }
+                    : r.id === segunda.id
+                      ? { ...r, modalidade: 'convencional', notas: convencional }
+                      : r,
+            );
         await servico.recarregar();
 
-        expect(metricas.enem()).toMatchObject({
+        const [e, c] = metricas.avaliacoes();
+        expect(e).toMatchObject({
+            modalidade: 'enem',
             redacoes: 1,
-            mediaTotalIa: 600,
-            mediaTotalProfessor: 560,
+            notaMaxima: 1000,
+            mediaIa: 600,
+            mediaProfessor: 560,
             concordancia: 80,
         });
-        expect(metricas.enem()?.competencias[4]).toMatchObject({
-            mediaIa: 120,
-            mediaProfessor: 80,
-            concordancia: 0,
-            diferencaMedia: 40,
+        expect(e.itens[4]).toMatchObject({ mediaIa: 120, mediaProfessor: 80, concordancia: 0, diferencaMedia: 40 });
+        // Média ponderada: IA (8·2 + 5) / 3 = 7; professor (6·2 + 5) / 3 = 5,7.
+        expect(c).toMatchObject({
+            modalidade: 'convencional',
+            notaMaxima: 10,
+            mediaIa: 7,
+            mediaProfessor: 5.7,
+            concordancia: 50,
         });
     });
 

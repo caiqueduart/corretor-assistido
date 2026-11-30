@@ -15,7 +15,8 @@ const colsTexto = `t.id, t.aluno_codigo, t.turma, t.grupo, t.titulo, t.versao, t
 	t.consentimento, t.exemplo, t.motor, t.criterios_usados, t.comentario_ia, t.comentario_professor,
 	t.descartados, t.erro_correcao, t.criado_por, t.criado_em, t.atualizado_em, t.avaliado_em, t.enviado_em, t.enviado_por,
 	t.proposta_id, t.origem_envio,
-	COALESCE((SELECT p.enem FROM propostas p WHERE p.id = t.proposta_id), 0),
+	COALESCE((SELECT p.modalidade FROM propostas p WHERE p.id = t.proposta_id), 'convencional'),
+	(SELECT COUNT(*) FROM notas n WHERE n.texto_id = t.id AND n.nota_professor IS NULL),
 	(SELECT COUNT(*) FROM apontamentos a WHERE a.texto_id = t.id),
 	(SELECT COUNT(*) FROM apontamentos a WHERE a.texto_id = t.id AND a.decisao IS NULL)`
 
@@ -23,13 +24,13 @@ func scanTexto(r interface{ Scan(...any) error }) (dominio.Texto, error) {
 	var t dominio.Texto
 	var origem, criadoPor, enviadoPor, proposta sql.NullString
 	var status, crit string
-	var consent, exemplo, enem int
+	var consent, exemplo int
 	var criado, atualizado int64
 	var avaliado, enviado sql.NullInt64
 	err := r.Scan(&t.ID, &t.AlunoCodigo, &t.Turma, &t.Grupo, &t.Titulo, &t.Versao, &origem, &t.Conteudo, &status,
 		&consent, &exemplo, &t.Motor, &crit, &t.ComentarioIA, &t.ComentarioProfessor,
 		&t.Descartados, &t.ErroCorrecao, &criadoPor, &criado, &atualizado, &avaliado, &enviado, &enviadoPor,
-		&proposta, &t.Origem, &enem, &t.TotalApontamento, &t.Pendentes)
+		&proposta, &t.Origem, &t.Modalidade, &t.NotasPendentes, &t.TotalApontamento, &t.Pendentes)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return t, ErrNaoEncontrado
@@ -41,7 +42,6 @@ func scanTexto(r interface{ Scan(...any) error }) (dominio.Texto, error) {
 	t.Status = dominio.Status(status)
 	t.Consentimento = consent == 1
 	t.Exemplo = exemplo == 1
-	t.Enem = enem == 1
 	t.CriteriosUsados = []string{}
 	_ = json.Unmarshal([]byte(crit), &t.CriteriosUsados)
 	t.CriadoPor = strNula(criadoPor)
@@ -51,6 +51,7 @@ func scanTexto(r interface{ Scan(...any) error }) (dominio.Texto, error) {
 	t.EnviadoEm = deMsNulo(enviado)
 	t.EnviadoPor = strNula(enviadoPor)
 	t.Palavras = dominio.ContarPalavras(t.Conteudo)
+	t.Linhas = dominio.ContarLinhas(t.Conteudo)
 	return t, nil
 }
 
@@ -149,7 +150,7 @@ func (s *Store) CriarTexto(ctx context.Context, t dominio.Texto) (dominio.Texto,
 	if err := inserirApontamentos(ctx, tx, t.ID, t.Apontamentos); err != nil {
 		return t, err
 	}
-	if err := gravarNotasEnem(ctx, tx, t.ID, t.NotasEnem); err != nil {
+	if err := gravarNotas(ctx, tx, t.ID, t.Notas); err != nil {
 		return t, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -166,7 +167,7 @@ func (s *Store) BuscarTexto(ctx context.Context, id string, comApontamentos bool
 	if t.Apontamentos, err = s.listarApontamentos(ctx, s.db, id); err != nil {
 		return t, err
 	}
-	t.NotasEnem, err = s.listarNotasEnem(ctx, s.db, id)
+	t.Notas, err = s.listarNotas(ctx, s.db, id)
 	return t, err
 }
 
@@ -266,19 +267,19 @@ func (s *Store) ListarTextosCompletos(ctx context.Context, f FiltroTextos) ([]do
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	notas, err := s.db.QueryContext(ctx, `SELECT texto_id, `+colsNotaEnem+` FROM notas_enem ORDER BY texto_id, competencia`)
+	notas, err := s.db.QueryContext(ctx, `SELECT texto_id, `+colsNota+` FROM notas ORDER BY texto_id, ordem`)
 	if err != nil {
 		return nil, err
 	}
 	defer notas.Close()
 	for notas.Next() {
 		var textoID string
-		n, err := scanNotaEnem(notas, &textoID)
+		n, err := scanNota(notas, &textoID)
 		if err != nil {
 			return nil, err
 		}
 		if i, ok := idx[textoID]; ok {
-			textos[i].NotasEnem = append(textos[i].NotasEnem, n)
+			textos[i].Notas = append(textos[i].Notas, n)
 		}
 	}
 	return textos, notas.Err()
@@ -341,7 +342,7 @@ type ResultadoCorrecao struct {
 	Apontamentos []dominio.Apontamento
 	Comentario   string
 	Descartados  int
-	NotasEnem    []dominio.NotaEnem // vazio quando a proposta não avalia o ENEM
+	Notas        []dominio.Nota // notas sugeridas por critério (ENEM ou convencional)
 }
 
 // SalvarCorrecao grava o resultado e coloca o texto em revisão.
@@ -367,7 +368,7 @@ func (s *Store) SalvarCorrecao(ctx context.Context, id string, r ResultadoCorrec
 	if err := inserirApontamentos(ctx, tx, id, r.Apontamentos); err != nil {
 		return err
 	}
-	if err := gravarNotasEnem(ctx, tx, id, r.NotasEnem); err != nil {
+	if err := gravarNotas(ctx, tx, id, r.Notas); err != nil {
 		return err
 	}
 	crit, _ := json.Marshal(r.Criterios)
@@ -516,11 +517,11 @@ func (s *Store) Enviar(ctx context.Context, textoID string, comentario *string, 
 	if pendentes > 0 {
 		return ErrConflito{fmt.Sprintf("Decida os %d apontamentos pendentes antes de enviar.", pendentes)}
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM notas_enem WHERE texto_id = ? AND nota_professor IS NULL`, textoID).Scan(&pendentes); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM notas WHERE texto_id = ? AND nota_professor IS NULL`, textoID).Scan(&pendentes); err != nil {
 		return err
 	}
 	if pendentes > 0 {
-		return ErrConflito{fmt.Sprintf("Valide as notas das %d competências do ENEM antes de enviar.", pendentes)}
+		return ErrConflito{fmt.Sprintf("Valide as %d notas pendentes antes de enviar.", pendentes)}
 	}
 	agora := ms(s.now())
 	if comentario != nil {

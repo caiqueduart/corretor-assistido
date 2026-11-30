@@ -2,7 +2,15 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { AlunosService } from './alunos.service';
 import { ConfigService } from '../admin/config.service';
-import { Apontamento, COMPETENCIAS_ENEM, Criterio, PerfilSociolinguistico, contarPalavras } from './redacao.model';
+import {
+    Apontamento,
+    Criterio,
+    Modalidade,
+    PerfilSociolinguistico,
+    contarPalavras,
+    modalidadeDasNotas,
+    totalNotas,
+} from './redacao.model';
 import { RedacoesService } from './redacoes.service';
 
 const MINIMO_DECISOES_PARA_ALERTA = 3;
@@ -24,9 +32,10 @@ export interface LinhaPerfil {
     readonly alerta: boolean;
 }
 
-export interface LinhaCompetencia {
-    readonly competencia: number;
+export interface LinhaItem {
+    readonly chave: string;
     readonly titulo: string;
+    readonly notaMaxima: number;
     readonly mediaIa: number;
     readonly mediaProfessor: number;
     /** % de notas em que o professor manteve a sugestão da IA. */
@@ -35,17 +44,21 @@ export interface LinhaCompetencia {
     readonly diferencaMedia: number;
 }
 
-export interface ResumoEnem {
-    /** Redações com as cinco competências validadas. */
+export interface ResumoAvaliacao {
+    readonly modalidade: Modalidade;
+    /** Redações com todas as notas validadas. */
     readonly redacoes: number;
-    readonly mediaTotalIa: number;
-    readonly mediaTotalProfessor: number;
+    /** 1000 (ENEM) ou 10 (convencional). */
+    readonly notaMaxima: number;
+    readonly mediaIa: number;
+    readonly mediaProfessor: number;
     readonly concordancia: number;
-    readonly competencias: readonly LinhaCompetencia[];
+    readonly itens: readonly LinhaItem[];
 }
 
+/** Média com uma casa decimal. */
 const media = (valores: readonly number[]) =>
-    valores.length ? Math.round(valores.reduce((soma, v) => soma + v, 0) / valores.length) : 0;
+    valores.length ? Math.round((10 * valores.reduce((soma, v) => soma + v, 0)) / valores.length) / 10 : 0;
 
 /** Discordância = parte das decisões em que o professor recusou ou ajustou a IA. */
 function discordancia(apontamentos: readonly Apontamento[]): number | null {
@@ -132,39 +145,47 @@ export class MetricasService {
         }),
     );
 
-    /** Notas do ENEM: IA × professor, só nas redações com as cinco competências validadas. Null sem dados. */
-    readonly enem = computed<ResumoEnem | null>(() => {
-        const avaliadas = this.corrigidas()
-            .map((redacao) => redacao.notasEnem ?? [])
-            .filter(
-                (notas) => notas.length === COMPETENCIAS_ENEM.length && notas.every((n) => n.notaProfessor !== null),
-            );
+    /** Notas IA × professor por modalidade, só nas redações com todas as notas validadas. */
+    readonly avaliacoes = computed<ResumoAvaliacao[]>(() => {
+        const validadas = this.corrigidas()
+            .map((redacao) => redacao.notas ?? [])
+            .filter((notas) => totalNotas(notas).completo);
 
-        if (!avaliadas.length) {
-            return null;
-        }
+        return (['enem', 'convencional'] as const).flatMap((modalidade) => {
+            const daModalidade = validadas.filter((notas) => modalidadeDasNotas(notas) === modalidade);
 
-        const todas = avaliadas.flat();
-        const iguais = (notas: typeof todas) => notas.filter((n) => n.notaIa === n.notaProfessor).length;
+            if (!daModalidade.length) {
+                return [];
+            }
 
-        return {
-            redacoes: avaliadas.length,
-            mediaTotalIa: media(avaliadas.map((notas) => notas.reduce((s, n) => s + n.notaIa, 0))),
-            mediaTotalProfessor: media(avaliadas.map((notas) => notas.reduce((s, n) => s + (n.notaProfessor ?? 0), 0))),
-            concordancia: Math.round((100 * iguais(todas)) / todas.length),
-            competencias: COMPETENCIAS_ENEM.map((c) => {
-                const notas = todas.filter((n) => n.competencia === c.numero);
+            const todas = daModalidade.flat();
+            const iguais = (notas: typeof todas) => notas.filter((n) => n.notaIa === n.notaProfessor).length;
+            const chaves = [...new Set(todas.map((n) => n.chave))];
 
-                return {
-                    competencia: c.numero,
-                    titulo: c.titulo,
-                    mediaIa: media(notas.map((n) => n.notaIa)),
-                    mediaProfessor: media(notas.map((n) => n.notaProfessor ?? 0)),
-                    concordancia: Math.round((100 * iguais(notas)) / notas.length),
-                    diferencaMedia: media(notas.map((n) => Math.abs(n.notaIa - (n.notaProfessor ?? 0)))),
-                };
-            }),
-        };
+            return [
+                {
+                    modalidade,
+                    redacoes: daModalidade.length,
+                    notaMaxima: totalNotas(daModalidade[0]).maximo,
+                    mediaIa: media(daModalidade.map((notas) => totalNotas(notas, false).valor)),
+                    mediaProfessor: media(daModalidade.map((notas) => totalNotas(notas).valor)),
+                    concordancia: Math.round((100 * iguais(todas)) / todas.length),
+                    itens: chaves.map((chave) => {
+                        const notas = todas.filter((n) => n.chave === chave);
+
+                        return {
+                            chave,
+                            titulo: notas[0].titulo,
+                            notaMaxima: notas[0].notaMaxima,
+                            mediaIa: media(notas.map((n) => n.notaIa)),
+                            mediaProfessor: media(notas.map((n) => n.notaProfessor ?? 0)),
+                            concordancia: Math.round((100 * iguais(notas)) / notas.length),
+                            diferencaMedia: media(notas.map((n) => Math.abs(n.notaIa - (n.notaProfessor ?? 0)))),
+                        };
+                    }),
+                },
+            ];
+        });
     });
 
     readonly porPerfil = computed<LinhaPerfil[]>(() => {

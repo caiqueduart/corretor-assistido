@@ -7,8 +7,11 @@ import {
     EstadoConfiguracao,
     GRUPO_NAO_INFORMADO,
     LIMITES_CONFIG,
+    PESO_MAXIMO,
+    PesosConvencionais,
     validarGrupos,
 } from '../../../core/admin/config.service';
+import { CRITERIOS_CONVENCIONAIS, Modalidade } from '../../../core/redacoes/redacao.model';
 import { UsuariosService } from '../../../core/admin/usuarios.service';
 import { mensagemDeErro } from '../../../core/api/erro-api';
 import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagina';
@@ -20,6 +23,8 @@ interface Rascunho {
     readonly criterios: readonly string[];
     readonly grupos: readonly string[];
     readonly limiar: number;
+    readonly modalidade: Modalidade;
+    readonly pesos: PesosConvencionais;
 }
 
 function rascunhoDe(estado: EstadoConfiguracao): Rascunho {
@@ -29,6 +34,8 @@ function rascunhoDe(estado: EstadoConfiguracao): Rascunho {
         criterios: c.criterios,
         grupos: c.grupos.filter((g) => g !== GRUPO_NAO_INFORMADO),
         limiar: c.limiarVies,
+        modalidade: c.modalidadePadrao,
+        pesos: c.pesosConvencionais,
     };
 }
 
@@ -50,7 +57,15 @@ export class ConfiguracaoPage implements OnInit {
     protected readonly limites = LIMITES_CONFIG;
 
     protected readonly estado = signal<EstadoConfiguracao | null>(null);
-    protected readonly rascunho = signal<Rascunho>({ criterios: [], grupos: [], limiar: 15 });
+    protected readonly rascunho = signal<Rascunho>({
+        criterios: [],
+        grupos: [],
+        limiar: 15,
+        modalidade: 'enem',
+        pesos: {},
+    });
+    protected readonly criteriosConvencionais = CRITERIOS_CONVENCIONAIS;
+    protected readonly opcoesPeso = Array.from({ length: PESO_MAXIMO + 1 }, (_, i) => i);
     protected readonly carregando = signal(true);
     protected readonly salvando = signal(false);
     protected readonly erroCarga = signal<string | null>(null);
@@ -81,7 +96,14 @@ export class ConfiguracaoPage implements OnInit {
             ? null
             : `Use um número inteiro entre ${LIMITES_CONFIG.limiarMinimo} e ${LIMITES_CONFIG.limiarMaximo}.`;
     });
-    protected readonly valido = computed(() => !this.erroCriterios() && !this.erroGrupos() && !this.erroLimiar());
+    protected readonly erroPesos = computed(() =>
+        Object.values(this.rascunho().pesos).filter((p) => p > 0).length >= 2
+            ? null
+            : 'Mantenha ao menos 2 critérios ligados na correção convencional.',
+    );
+    protected readonly valido = computed(
+        () => !this.erroCriterios() && !this.erroGrupos() && !this.erroLimiar() && !this.erroPesos(),
+    );
 
     protected readonly foraDaPoc = computed(() => this.criterios().some((c) => c.marcado && !c.daPoc));
     protected readonly podeAdicionarGrupo = computed(
@@ -156,6 +178,16 @@ export class ConfiguracaoPage implements OnInit {
         this.novoGrupo.set('');
     }
 
+    protected definirModalidade(modalidade: Modalidade): void {
+        this.salvoAgora.set(false);
+        this.rascunho.update((r) => ({ ...r, modalidade }));
+    }
+
+    protected definirPeso(chave: string, peso: number): void {
+        this.salvoAgora.set(false);
+        this.rascunho.update((r) => ({ ...r, pesos: { ...r.pesos, [chave]: peso } }));
+    }
+
     protected definirLimiar(valor: string): void {
         this.salvoAgora.set(false);
         this.rascunho.update((r) => ({ ...r, limiar: valor === '' ? NaN : Number(valor) }));
@@ -178,7 +210,7 @@ export class ConfiguracaoPage implements OnInit {
             return;
         }
 
-        const { criterios, grupos, limiar } = this.rascunho();
+        const { criterios, grupos, limiar, modalidade, pesos } = this.rascunho();
         this.salvando.set(true);
         this.erroSalvar.set(null);
 
@@ -188,6 +220,8 @@ export class ConfiguracaoPage implements OnInit {
                     criterios,
                     grupos: [GRUPO_NAO_INFORMADO, ...grupos.map((g) => g.trim())],
                     limiarVies: limiar,
+                    modalidadePadrao: modalidade,
+                    pesosConvencionais: pesos,
                 }),
             );
             this.salvoAgora.set(true);

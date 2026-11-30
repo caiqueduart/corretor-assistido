@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { AreaAlunoService } from '../../core/aluno/area-aluno.service';
+import { avisoLinhas, contarLinhas } from '../../core/redacoes/redacao.model';
 import { Icone } from '../../shared/icone/icone';
 
 const EXTENSOES = ['pdf', 'txt', 'docx'];
@@ -29,6 +30,15 @@ const EXTENSOES = ['pdf', 'txt', 'docx'];
                 [value]="texto()"
                 (input)="texto.set($any($event.target).value)"
             ></textarea>
+            @if (enem()) {
+                <p class="envio__linhas" [class.envio__linhas--alerta]="!!aviso()">
+                    @if (!texto().trim()) {
+                        O modelo ENEM pede de 20 a 30 linhas.
+                    } @else {
+                        {{ aviso() ?? 'Cerca de ' + linhas() + ' linhas: dentro do modelo ENEM (20 a 30).' }}
+                    }
+                </p>
+            }
         } @else {
             <label class="envio__arquivo">
                 <app-icone nome="importar" />
@@ -116,6 +126,15 @@ const EXTENSOES = ['pdf', 'txt', 'docx'];
             }
         }
 
+        .envio__linhas {
+            color: var(--text-muted);
+            font-size: var(--text-sm);
+
+            &--alerta {
+                color: var(--warning);
+            }
+        }
+
         .envio__acoes {
             display: flex;
             justify-content: flex-end;
@@ -129,6 +148,8 @@ export class EnvioAluno {
 
     readonly propostaId = input.required<string>();
     readonly reenvio = input(false);
+    /** Proposta no modelo ENEM: mostra a contagem de linhas (20 a 30), sem bloquear o envio. */
+    readonly enem = input(false);
     readonly enviado = output<boolean>();
     readonly cancelado = output<void>();
 
@@ -137,6 +158,8 @@ export class EnvioAluno {
     protected readonly arquivo = signal<File | null>(null);
     protected readonly enviando = signal(false);
     protected readonly erro = signal<string | null>(null);
+    protected readonly linhas = computed(() => contarLinhas(this.texto()));
+    protected readonly aviso = computed(() => (this.texto().trim() ? avisoLinhas(this.linhas()) : null));
 
     protected escolher(evento: Event): void {
         const entrada = evento.target as HTMLInputElement;

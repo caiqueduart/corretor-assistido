@@ -300,11 +300,11 @@ func (s *Store) LimparSessoesExpiradas(ctx context.Context) error {
 
 func (s *Store) ObterConfiguracao(ctx context.Context) (dominio.Configuracao, error) {
 	var c dominio.Configuracao
-	var crit, grupos string
+	var crit, grupos, pesos string
 	var atualizado int64
 	var por sql.NullString
-	err := s.db.QueryRowContext(ctx, `SELECT criterios, grupos, limiar_vies, atualizado_em, atualizado_por FROM configuracao WHERE id = 1`).
-		Scan(&crit, &grupos, &c.LimiarVies, &atualizado, &por)
+	err := s.db.QueryRowContext(ctx, `SELECT criterios, grupos, limiar_vies, modalidade_padrao, pesos_convencionais, atualizado_em, atualizado_por FROM configuracao WHERE id = 1`).
+		Scan(&crit, &grupos, &c.LimiarVies, &c.ModalidadePadrao, &pesos, &atualizado, &por)
 	if errors.Is(err, sql.ErrNoRows) {
 		c = dominio.ConfiguracaoPadrao()
 		c.AtualizadoEm = s.now().UTC()
@@ -319,6 +319,11 @@ func (s *Store) ObterConfiguracao(ctx context.Context) (dominio.Configuracao, er
 	if err := json.Unmarshal([]byte(grupos), &c.Grupos); err != nil {
 		return c, err
 	}
+	// Critérios novos (ou ausentes no JSON) entram com o peso padrão.
+	c.PesosConvencionais = dominio.PesosPadrao()
+	if err := json.Unmarshal([]byte(pesos), &c.PesosConvencionais); err != nil {
+		return c, err
+	}
 	c.AtualizadoEm = deMs(atualizado)
 	c.AtualizadoPor = strNula(por)
 	return c, nil
@@ -327,11 +332,19 @@ func (s *Store) ObterConfiguracao(ctx context.Context) (dominio.Configuracao, er
 func (s *Store) SalvarConfiguracao(ctx context.Context, c dominio.Configuracao, por *string) error {
 	crit, _ := json.Marshal(c.Criterios)
 	grupos, _ := json.Marshal(c.Grupos)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO configuracao (id, criterios, grupos, limiar_vies, atualizado_em, atualizado_por)
-		VALUES (1, ?, ?, ?, ?, ?)
+	if c.ModalidadePadrao == "" {
+		c.ModalidadePadrao = dominio.ModalidadeEnem
+	}
+	if c.PesosConvencionais == nil {
+		c.PesosConvencionais = dominio.PesosPadrao()
+	}
+	pesos, _ := json.Marshal(c.PesosConvencionais)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO configuracao (id, criterios, grupos, limiar_vies, modalidade_padrao, pesos_convencionais, atualizado_em, atualizado_por)
+		VALUES (1, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET criterios = excluded.criterios, grupos = excluded.grupos,
-		limiar_vies = excluded.limiar_vies, atualizado_em = excluded.atualizado_em, atualizado_por = excluded.atualizado_por`,
-		string(crit), string(grupos), c.LimiarVies, ms(s.now()), nulo(por))
+		limiar_vies = excluded.limiar_vies, modalidade_padrao = excluded.modalidade_padrao, pesos_convencionais = excluded.pesos_convencionais,
+		atualizado_em = excluded.atualizado_em, atualizado_por = excluded.atualizado_por`,
+		string(crit), string(grupos), c.LimiarVies, c.ModalidadePadrao, string(pesos), ms(s.now()), nulo(por))
 	return err
 }
 
