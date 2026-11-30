@@ -53,7 +53,13 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/features/login/contas-demo.ts",
+                  "with": "src/app/features/login/contas-demo.producao.ts"
+                }
+              ]
             },
             "development": {
               "optimization": false,
