@@ -345,34 +345,49 @@
             </div>
 
             <div class="revisao__resumo">
-                <div class="mesa">
-                    <article class="mesa__folha" aria-label="Texto do aluno">
-                        <app-texto-marcado
-                            [conteudo]="atual.conteudo"
-                            [apontamentos]="atual.apontamentos"
-                            [selecionadoId]="selecionadoId()"
-                            [limite]="limiteLinhas()"
-                            (selecionar)="selecionar($event, true)"
-                        />
-                    </article>
+                <!-- O que o aluno recebeu, em formato de relatório. -->
+                <app-devolutiva [redacao]="atual" />
 
-                    <section class="mesa__painel" aria-label="Decisões registradas">
-                        @for (apontamento of atual.apontamentos; track apontamento.id; let i = $index) {
-                            <app-apontamento-item
-                                [attr.id]="'apontamento-' + apontamento.id"
-                                [apontamento]="apontamento"
-                                [numero]="i + 1"
-                                [selecionado]="apontamento.id === selecionadoId()"
-                                [bloqueado]="true"
-                                (selecionar)="selecionar(apontamento.id)"
+                <details class="revisao__decisoes">
+                    <summary>
+                        Ver as decisões sobre cada sugestão da IA
+                        <span class="revisao__decisoes-contagem">
+                            {{ decisoes().total }} {{ decisoes().total === 1 ? 'apontamento' : 'apontamentos' }}
+                            @if (notas().length) {
+                                · {{ notas().length }} notas
+                            }
+                        </span>
+                    </summary>
+
+                    <div class="mesa">
+                        <article class="mesa__folha" aria-label="Texto do aluno">
+                            <app-texto-marcado
+                                [conteudo]="atual.conteudo"
+                                [apontamentos]="atual.apontamentos"
+                                [selecionadoId]="selecionadoId()"
+                                [limite]="limiteLinhas()"
+                                (selecionar)="selecionar($event, true)"
                             />
-                        }
-                    </section>
-                </div>
+                        </article>
 
-                @if (notas().length) {
-                    <app-notas-avaliacao [notas]="notas()" [bloqueado]="true" />
-                }
+                        <section class="mesa__painel" aria-label="Decisões registradas">
+                            @for (apontamento of atual.apontamentos; track apontamento.id; let i = $index) {
+                                <app-apontamento-item
+                                    [attr.id]="'apontamento-' + apontamento.id"
+                                    [apontamento]="apontamento"
+                                    [numero]="i + 1"
+                                    [selecionado]="apontamento.id === selecionadoId()"
+                                    [bloqueado]="true"
+                                    (selecionar)="selecionar(apontamento.id)"
+                                />
+                            }
+                        </section>
+                    </div>
+
+                    @if (notas().length) {
+                        <app-notas-avaliacao [notas]="notas()" [bloqueado]="true" />
+                    }
+                </details>
             </div>
 
             <!-- Conteúdo do PDF: aparece só na impressão. -->

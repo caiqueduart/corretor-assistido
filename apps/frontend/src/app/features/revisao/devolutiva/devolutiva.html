@@ -1,8 +1,46 @@
 @let atual = redacao();
 
+<!-- 1. Resultado: nota, notas por item e recado, numa faixa só. -->
+<section class="resultado" aria-label="Resultado">
+    @if (atual.notas?.length) {
+        <div class="resultado__nota">
+            <p class="resultado__rotulo">{{ enem() ? 'Nota no modelo ENEM' : 'Nota da redação' }}</p>
+            <p class="resultado__total">
+                <strong>{{ formatar(total().valor, total().maximo) }}</strong>
+                <span>de {{ total().maximo }}</span>
+            </p>
+            @if (notasFaltando()) {
+                <p class="devolutiva__nota">
+                    {{ notasFaltando() === 1 ? '1 nota sem validação' : notasFaltando() + ' notas sem validação' }}: a
+                    nota final aparece quando todas forem validadas.
+                </p>
+            }
+        </div>
+
+        <ul class="resultado__itens" role="list">
+            @for (n of notas(); track n.chave) {
+                <li class="resultado__item">
+                    <span class="resultado__item-nome">{{ n.titulo }}</span>
+                    <span class="resultado__item-nota"
+                        >{{ n.nota }}<small>/{{ n.notaMaxima }}</small></span
+                    >
+                    <span class="progresso resultado__barra" aria-hidden="true">
+                        <span class="progresso__barra" [style.width.%]="(100 * n.nota) / n.notaMaxima"></span>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    <blockquote class="resultado__recado">
+        <p class="resultado__rotulo">Recado do professor</p>
+        <p>{{ atual.comentarioProfessor || 'Sem recado.' }}</p>
+    </blockquote>
+</section>
+
+<!-- 2. O texto, na folha de redação. -->
 <article class="devolutiva__folha">
     <h3 class="devolutiva__titulo">{{ atual.titulo }}</h3>
-
     <app-texto-marcado
         [conteudo]="atual.conteudo"
         [apontamentos]="atual.apontamentos"
@@ -11,43 +49,62 @@
     />
 </article>
 
-<aside class="devolutiva__lateral">
-    <section class="devolutiva__bloco">
-        <h3 class="devolutiva__subtitulo">Recado do professor</h3>
-        <p class="devolutiva__recado">{{ atual.comentarioProfessor || 'Sem recado.' }}</p>
-    </section>
-
-    @if (atual.notas?.length) {
-        <section class="devolutiva__bloco">
-            <h3 class="devolutiva__subtitulo">{{ enem() ? 'Nota no modelo ENEM' : 'Nota da redação' }}</h3>
-            <app-quadro-notas [notas]="notas()" [total]="total()" [detalhes]="true" />
-
-            @if (notasFaltando()) {
-                <p class="devolutiva__nota">
-                    {{
-                        notasFaltando() === 1
-                            ? '1 nota ainda sem validação'
-                            : notasFaltando() + ' notas ainda sem validação'
-                    }}; a nota final aparece quando todas forem validadas.
-                </p>
-            }
+<!-- 3. O que fazer na reescrita: pontos por item e correções no texto. -->
+<div class="detalhes">
+    @if (melhorias().length) {
+        <section class="detalhes__bloco">
+            <h3 class="detalhes__titulo">O que melhorar</h3>
+            <ul class="melhorias" role="list">
+                @for (n of melhorias(); track n.chave) {
+                    <li class="melhorias__item">
+                        <p class="melhorias__cabeca">
+                            <span>{{ n.titulo }}</span>
+                            <span class="melhorias__nota">{{ n.nota }}/{{ n.notaMaxima }}</span>
+                        </p>
+                        @if (n.melhorar) {
+                            <p>{{ n.melhorar }}</p>
+                        }
+                        @if (n.sugestao) {
+                            <p class="melhorias__sugestao">{{ n.sugestao }}</p>
+                        }
+                    </li>
+                }
+            </ul>
         </section>
     }
 
-    <section class="devolutiva__bloco">
-        <h3 class="devolutiva__subtitulo">Para a reescrita</h3>
+    <section class="detalhes__bloco">
+        <h3 class="detalhes__titulo">
+            Correções no texto
+            <span class="detalhes__contagem">{{ validados().length }}</span>
+        </h3>
 
         @if (validados().length) {
-            <ol class="devolutiva__lista">
-                @for (apontamento of validados(); track apontamento.id) {
-                    <li>
-                        <span class="devolutiva__troca">{{ apontamento.trecho }} → {{ textoFinal(apontamento) }}</span>
-                        <span class="devolutiva__explicacao">{{ apontamento.explicacao }}</span>
-                    </li>
-                }
-            </ol>
+            <table class="correcoes">
+                <thead class="visualmente-oculto">
+                    <tr>
+                        <th scope="col">Trecho</th>
+                        <th scope="col">Correção e explicação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (apontamento of validados(); track apontamento.id) {
+                        <tr>
+                            <td class="correcoes__trecho">
+                                <s>{{ apontamento.trecho }}</s>
+                                <span class="correcoes__seta" aria-hidden="true">→</span>
+                                <strong>{{ textoFinal(apontamento) }}</strong>
+                            </td>
+                            <td class="correcoes__explicacao">
+                                <span class="correcoes__criterio">{{ apontamento.criterio }}</span>
+                                {{ apontamento.explicacao }}
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         } @else {
-            <p class="devolutiva__vazio">Nenhuma correção. Só o recado.</p>
+            <p class="devolutiva__vazio">Nenhuma correção no texto.</p>
         }
 
         @if (ocultos()) {
@@ -59,4 +116,4 @@
             </p>
         }
     </section>
-</aside>
+</div>
