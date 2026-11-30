@@ -66,15 +66,10 @@
         }
     }
 
-    /* Nome à esquerda e a escala à direita, numa linha só no desktop. */
+    /* Nome em cima e a escala embaixo: cabe no painel lateral da correção. */
     &__linha {
         display: grid;
         gap: var(--space-2);
-        align-items: center;
-
-        @media (width >= 900px) {
-            grid-template-columns: minmax(10rem, 1fr) auto;
-        }
     }
 
     &__nome {
@@ -94,7 +89,7 @@
         background: var(--surface-muted);
 
         &--dez {
-            grid-template-columns: repeat(11, 2rem);
+            grid-template-columns: repeat(11, minmax(1.5rem, 2rem));
         }
     }
 
