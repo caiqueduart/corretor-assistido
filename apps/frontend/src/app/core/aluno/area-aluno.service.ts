@@ -16,6 +16,8 @@ export interface PropostaAluno {
     readonly genero: string;
     readonly enunciado: string;
     readonly prazo: string | null;
+    /** No modelo ENEM, a Área do aluno avisa quando o texto foge de 20 a 30 linhas. */
+    readonly modalidade: 'enem' | 'convencional';
     readonly entrega: EntregaAluno | null;
 }
 
@@ -31,8 +33,23 @@ export interface DevolutivaAluno {
     readonly comentario: string;
     readonly textoCorrigido: string;
     readonly paraReescrita: readonly { criterio: string; trecho: string; correcao: string; explicacao: string }[];
-    /** Notas validadas pelo professor nas competências do ENEM; vazio fora do ENEM. */
-    readonly notasEnem: readonly { competencia: number; titulo: string; nota: number }[];
+    /** Nota validada pelo professor, com o que melhorar e a sugestão em cada item. */
+    readonly avaliacao: AvaliacaoAluno | null;
+}
+
+export interface AvaliacaoAluno {
+    readonly modalidade: 'enem' | 'convencional';
+    readonly nota: number;
+    readonly notaMaxima: number;
+    readonly notas: readonly {
+        chave: string;
+        titulo: string;
+        nota: number;
+        notaMaxima: number;
+        justificativa: string;
+        melhorar: string;
+        sugestao: string;
+    }[];
 }
 
 interface PainelApi {
@@ -44,6 +61,7 @@ interface PainelApi {
         genero: string;
         enunciado: string;
         prazo: string | null;
+        modalidade?: 'enem' | 'convencional';
         entrega: { texto_id: string; status: EntregaAluno['status']; pode_reenviar: boolean } | null;
     }[];
     devolutivas: { texto_id: string; titulo: string; enviado_em: string }[];
@@ -117,7 +135,20 @@ export class AreaAlunoService {
                 comentario: string;
                 texto_corrigido: string;
                 para_reescrita: DevolutivaAluno['paraReescrita'];
-                notas_enem?: DevolutivaAluno['notasEnem'];
+                avaliacao?: {
+                    modalidade: 'enem' | 'convencional';
+                    nota: number;
+                    nota_maxima: number;
+                    notas: {
+                        chave: string;
+                        titulo: string;
+                        nota: number;
+                        nota_maxima: number;
+                        justificativa: string;
+                        melhorar: string;
+                        sugestao: string;
+                    }[];
+                };
             }>('/api/aluno/devolutiva', { codigo: this.codigo(), texto_id: textoId }),
         );
 
@@ -126,7 +157,14 @@ export class AreaAlunoService {
             comentario: r.comentario,
             textoCorrigido: r.texto_corrigido,
             paraReescrita: r.para_reescrita,
-            notasEnem: r.notas_enem ?? [],
+            avaliacao: r.avaliacao
+                ? {
+                      modalidade: r.avaliacao.modalidade,
+                      nota: r.avaliacao.nota,
+                      notaMaxima: r.avaliacao.nota_maxima,
+                      notas: r.avaliacao.notas.map(({ nota_maxima, ...n }) => ({ ...n, notaMaxima: nota_maxima })),
+                  }
+                : null,
         };
     }
 
@@ -149,6 +187,7 @@ function deApi(r: PainelApi): PainelAluno {
             genero: p.genero,
             enunciado: p.enunciado,
             prazo: p.prazo,
+            modalidade: p.modalidade ?? 'convencional',
             entrega: p.entrega
                 ? { textoId: p.entrega.texto_id, status: p.entrega.status, podeReenviar: p.entrega.pode_reenviar }
                 : null,

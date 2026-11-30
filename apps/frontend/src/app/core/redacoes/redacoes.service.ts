@@ -137,8 +137,8 @@ export class RedacoesService {
         return this.executar(id, () => this.api.salvarComentario(id, comentario));
     }
 
-    validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<void> {
-        return this.executar(id, () => this.api.validarNotasEnem(id, notas));
+    validarNotas(id: string, notas: readonly NotaValidada[]): Promise<void> {
+        return this.executar(id, () => this.api.validarNotas(id, notas));
     }
 
     enviarDevolutiva(id: string): Promise<void> {

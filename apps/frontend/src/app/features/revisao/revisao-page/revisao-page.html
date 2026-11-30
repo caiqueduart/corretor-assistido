@@ -19,10 +19,21 @@
         <p class="revisao__meta">
             {{ atual.turma }} · {{ atual.versao === 1 ? '1ª versão' : 'Reescrita (versão ' + atual.versao + ')' }}
 
+            <span class="etiqueta" [class.etiqueta--caneta]="atual.modalidade === 'enem'">
+                {{ atual.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}
+            </span>
+
             @if (atual.exemplo) {
                 <span class="etiqueta">Exemplo</span>
             }
         </p>
+
+        @if (avisoLinhas(); as aviso) {
+            <p class="revisao__linhas" role="note">
+                <app-icone nome="alerta" />
+                {{ aviso }}
+            </p>
+        }
     </header>
 
     <ol class="etapas" aria-label="O que falta fazer">
@@ -78,28 +89,43 @@
 
     @switch (atual.status) {
         @case ('em-revisao') {
-            <div class="revisao__abas" role="group" aria-label="Visualização">
+            <div class="revisao__abas" role="group" aria-label="Etapas da revisão">
                 <button
                     class="revisao__aba"
                     type="button"
-                    [attr.aria-pressed]="visao() === 'revisao'"
-                    (click)="visao.set('revisao')"
+                    [attr.aria-pressed]="visao() === 'texto'"
+                    (click)="visao.set('texto')"
                 >
                     <app-icone nome="lapis" />
-                    Revisar
+                    Texto e erros
+                    @if (decisoes().pendentes) {
+                        <span class="revisao__contador">{{ decisoes().pendentes }}</span>
+                    }
                 </button>
                 <button
                     class="revisao__aba"
                     type="button"
-                    [attr.aria-pressed]="visao() === 'aluno'"
-                    (click)="visao.set('aluno')"
+                    [attr.aria-pressed]="visao() === 'notas'"
+                    (click)="visao.set('notas')"
+                >
+                    <app-icone nome="selo" />
+                    Notas
+                    @if (notasFaltando()) {
+                        <span class="revisao__contador">{{ notasFaltando() }}</span>
+                    }
+                </button>
+                <button
+                    class="revisao__aba"
+                    type="button"
+                    [attr.aria-pressed]="visao() === 'devolutiva'"
+                    (click)="visao.set('devolutiva')"
                 >
                     <app-icone nome="olho" />
-                    Prévia da devolutiva
+                    Devolutiva
                 </button>
             </div>
 
-            @if (visao() === 'revisao') {
+            @if (visao() === 'texto') {
                 <div class="mesa">
                     <article class="mesa__folha" aria-label="Texto do aluno">
                         <app-texto-marcado
@@ -174,6 +200,27 @@
                         }
                     </section>
                 </div>
+            } @else if (visao() === 'notas') {
+                @if (notas().length) {
+                    <app-notas-avaliacao [notas]="notas()" [ocupada]="ocupada()" (validar)="validarNotas($event)" />
+                } @else {
+                    <div class="aviso revisao__sem-notas">
+                        <p>
+                            Esta redação foi corrigida antes das notas por
+                            {{ atual.modalidade === 'enem' ? 'competência do ENEM' : 'critério' }}. Peça uma nova
+                            correção para a IA sugerir as notas. As decisões já tomadas nos apontamentos serão refeitas.
+                        </p>
+                        <button
+                            class="botao botao--pequeno"
+                            type="button"
+                            [disabled]="ocupada()"
+                            (click)="corrigirDeNovo()"
+                        >
+                            <app-icone nome="lapis" />
+                            Corrigir de novo
+                        </button>
+                    </div>
+                }
             } @else {
                 <p class="revisao__previa">
                     <app-icone nome="olho" />
@@ -181,20 +228,6 @@
                 </p>
 
                 <app-devolutiva [redacao]="atual" />
-            }
-
-            @if (notasEnem().length) {
-                <app-notas-enem
-                    class="revisao__enem"
-                    [notas]="notasEnem()"
-                    [ocupada]="ocupada()"
-                    (validar)="validarNotas($event)"
-                />
-            } @else if (atual.enem) {
-                <p class="aviso revisao__enem">
-                    A proposta avalia as competências do ENEM, mas esta redação foi corrigida antes. Para receber as
-                    notas sugeridas, peça uma nova correção.
-                </p>
             }
 
             <section class="recado">
@@ -220,7 +253,9 @@
                         <span class="envio__destaque">{{ atual.aluno }}</span>? Ela terá
                         {{ validados() === 1 ? '1 correção' : validados() + ' correções'
                         }}{{
-                            notasEnem().length ? ', a nota ' + totalEnem() + ' de 1000 nas competências do ENEM' : ''
+                            notas().length
+                                ? ', a nota ' + formatarNota(total().valor, total().maximo) + ' de ' + total().maximo
+                                : ''
                         }}
                         e o seu recado. Depois de registrada, ela não pode ser alterada.
                     </p>
@@ -245,7 +280,8 @@
                             <span class="envio__destaque">{{
                                 notasFaltando() === 1 ? '1 nota' : notasFaltando() + ' notas'
                             }}</span>
-                            do ENEM para registrar a devolutiva.
+                            para validar. Veja a aba
+                            <button class="revisao__link" type="button" (click)="visao.set('notas')">Notas</button>.
                         } @else {
                             Tudo decidido. Registre a devolutiva para gerar o PDF do aluno.
                         }
@@ -302,8 +338,8 @@
                     </section>
                 </div>
 
-                @if (notasEnem().length) {
-                    <app-notas-enem class="revisao__enem" [notas]="notasEnem()" [bloqueado]="true" />
+                @if (notas().length) {
+                    <app-notas-avaliacao [notas]="notas()" [bloqueado]="true" />
                 }
             </div>
 

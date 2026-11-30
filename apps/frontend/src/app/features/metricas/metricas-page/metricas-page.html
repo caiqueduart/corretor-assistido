@@ -155,46 +155,52 @@
         </div>
     </section>
 
-    @if (metricas.enem(); as enem) {
-        <section class="metricas__bloco" aria-labelledby="titulo-enem">
-            <h2 class="metricas__subtitulo" id="titulo-enem">Competências do ENEM: IA × professor</h2>
+    @for (av of metricas.avaliacoes(); track av.modalidade) {
+        <section class="metricas__bloco" [attr.aria-labelledby]="'titulo-' + av.modalidade">
+            <h2 class="metricas__subtitulo" [id]="'titulo-' + av.modalidade">
+                {{ av.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}: notas da IA × professor
+            </h2>
             <p class="metricas__nota">
-                {{ enem.redacoes }} {{ enem.redacoes === 1 ? 'redação' : 'redações' }} com as cinco notas validadas.
-                Nota média: IA {{ enem.mediaTotalIa }} · professor {{ enem.mediaTotalProfessor }} (de 1000). O professor
-                manteve a nota da IA em {{ enem.concordancia }}% das competências.
+                {{ av.redacoes }} {{ av.redacoes === 1 ? 'redação' : 'redações' }} com todas as notas validadas. Nota
+                média: IA {{ formatarNota(av.mediaIa, av.notaMaxima) }} · professor
+                {{ formatarNota(av.mediaProfessor, av.notaMaxima) }} (de {{ av.notaMaxima }}). O professor manteve a
+                nota da IA em {{ av.concordancia }}% dos itens.
             </p>
 
             <div class="metricas__rolagem">
                 <table class="metricas__tabela">
                     <thead>
                         <tr>
-                            <th scope="col">Competência</th>
+                            <th scope="col">{{ av.modalidade === 'enem' ? 'Competência' : 'Critério' }}</th>
                             <th scope="col">Média IA × professor</th>
                             <th scope="col" class="metricas__numero">Notas iguais</th>
                             <th scope="col" class="metricas__numero">Diferença média</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @for (linha of enem.competencias; track linha.competencia) {
+                        @for (linha of av.itens; track linha.chave) {
                             <tr>
-                                <th scope="row">C{{ linha.competencia }} · {{ linha.titulo }}</th>
+                                <th scope="row">{{ linha.titulo }}</th>
                                 <td>
                                     <span class="comparada" aria-hidden="true">
                                         <span
                                             class="comparada__barra comparada__barra--ia"
-                                            [style.width.%]="linha.mediaIa / 2"
+                                            [style.width.%]="(100 * linha.mediaIa) / linha.notaMaxima"
                                         ></span>
                                         <span
                                             class="comparada__barra"
-                                            [style.width.%]="linha.mediaProfessor / 2"
+                                            [style.width.%]="(100 * linha.mediaProfessor) / linha.notaMaxima"
                                         ></span>
                                     </span>
-                                    <span class="metricas__contagem"
-                                        >{{ linha.mediaIa }} × {{ linha.mediaProfessor }}</span
-                                    >
+                                    <span class="metricas__contagem">
+                                        {{ formatarNota(linha.mediaIa, linha.notaMaxima) }} ×
+                                        {{ formatarNota(linha.mediaProfessor, linha.notaMaxima) }}
+                                    </span>
                                 </td>
                                 <td class="metricas__numero">{{ linha.concordancia }}%</td>
-                                <td class="metricas__numero">{{ linha.diferencaMedia }} pts</td>
+                                <td class="metricas__numero">
+                                    {{ formatarNota(linha.diferencaMedia, linha.notaMaxima) }} pts
+                                </td>
                             </tr>
                         }
                     </tbody>

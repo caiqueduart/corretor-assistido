@@ -23,9 +23,11 @@ func (s *Servidor) obterConfig(w http.ResponseWriter, r *http.Request, u dominio
 		return
 	}
 	escrever(w, http.StatusOK, map[string]any{
-		"configuracao":          cfg,
-		"criterios_disponiveis": dominio.CriteriosDisponiveis,
-		"ia_configurada":        s.ia != nil,
+		"configuracao":            cfg,
+		"criterios_disponiveis":   dominio.CriteriosDisponiveis,
+		"competencias_enem":       dominio.CompetenciasEnem,
+		"criterios_convencionais": dominio.CriteriosConvencionais,
+		"ia_configurada":          s.ia != nil,
 	})
 }
 
@@ -34,11 +36,51 @@ func (s *Servidor) salvarConfig(w http.ResponseWriter, r *http.Request, u domini
 		Criterios  []string `json:"criterios"`
 		Grupos     []string `json:"grupos"`
 		LimiarVies int      `json:"limiar_vies"`
+		// Opcionais: ausentes mantêm o que está salvo.
+		ModalidadePadrao   *string        `json:"modalidade_padrao"`
+		PesosConvencionais map[string]int `json:"pesos_convencionais"`
 	}
 	if !lerJSON(w, r, &in) {
 		return
 	}
-	cfg := dominio.Configuracao{LimiarVies: in.LimiarVies}
+	atual, err := s.st.ObterConfiguracao(r.Context())
+	if err != nil {
+		s.falhaInterna(w, r, err)
+		return
+	}
+	cfg := dominio.Configuracao{LimiarVies: in.LimiarVies, ModalidadePadrao: atual.ModalidadePadrao, PesosConvencionais: atual.PesosConvencionais}
+	if in.ModalidadePadrao != nil {
+		if !dominio.ModalidadeValida(*in.ModalidadePadrao) {
+			falha(w, http.StatusUnprocessableEntity, "modalidade_invalida", "Use a modalidade \"enem\" ou \"convencional\".")
+			return
+		}
+		cfg.ModalidadePadrao = *in.ModalidadePadrao
+	}
+	if in.PesosConvencionais != nil {
+		pesos, ativos := map[string]int{}, 0
+		for _, c := range dominio.CriteriosConvencionais {
+			p := in.PesosConvencionais[c.Chave]
+			if p < 0 || p > dominio.PesoMaximo {
+				falha(w, http.StatusUnprocessableEntity, "peso_invalido", "Cada peso vai de 0 (critério desligado) a 3.")
+				return
+			}
+			pesos[c.Chave] = p
+			if p > 0 {
+				ativos++
+			}
+		}
+		for chave := range in.PesosConvencionais {
+			if _, ok := pesos[chave]; !ok {
+				falha(w, http.StatusUnprocessableEntity, "criterio_desconhecido", "Critério da correção convencional desconhecido: "+chave+".")
+				return
+			}
+		}
+		if ativos < 2 {
+			falha(w, http.StatusUnprocessableEntity, "poucos_criterios", "Mantenha ao menos 2 critérios ligados na correção convencional.")
+			return
+		}
+		cfg.PesosConvencionais = pesos
+	}
 	// Mantém a ordem canônica dos critérios.
 	for _, c := range dominio.CriteriosDisponiveis {
 		if slices.Contains(in.Criterios, c.ID) {
@@ -77,7 +119,7 @@ func (s *Servidor) salvarConfig(w http.ResponseWriter, r *http.Request, u domini
 		return
 	}
 	s.auditar(r, &u, "alterar_config", "configuracao", "1",
-		"criterios="+strings.Join(cfg.Criterios, ",")+" limiar="+strconv.Itoa(cfg.LimiarVies))
+		"criterios="+strings.Join(cfg.Criterios, ",")+" limiar="+strconv.Itoa(cfg.LimiarVies)+" modalidade="+cfg.ModalidadePadrao)
 	s.obterConfig(w, r, u)
 }
 

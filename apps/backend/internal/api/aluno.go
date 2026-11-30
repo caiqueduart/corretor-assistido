@@ -17,16 +17,18 @@ import (
 )
 
 // Rotas públicas do aluno: sem login, só com o código de acesso. Devolvem o
-// mínimo necessário (apelido, propostas abertas da turma, as próprias entregas
+// mínimo necessário (matrícula, propostas abertas da turma, as próprias entregas
 // e devolutivas já enviadas pelo professor).
 
 type propostaAluno struct {
-	ID        string        `json:"id"`
-	Tema      string        `json:"tema"`
-	Genero    string        `json:"genero"`
-	Enunciado string        `json:"enunciado"`
-	Prazo     *string       `json:"prazo"`
-	Entrega   *entregaAluno `json:"entrega"`
+	ID        string  `json:"id"`
+	Tema      string  `json:"tema"`
+	Genero    string  `json:"genero"`
+	Enunciado string  `json:"enunciado"`
+	Prazo     *string `json:"prazo"`
+	// Modalidade de correção; no ENEM, a Área do aluno avisa quando o texto foge de 20 a 30 linhas.
+	Modalidade string        `json:"modalidade"`
+	Entrega    *entregaAluno `json:"entrega"`
 }
 
 type entregaAluno struct {
@@ -103,7 +105,7 @@ func (s *Servidor) acessoAluno(w http.ResponseWriter, r *http.Request) {
 		if !slices.Contains(p.Turmas, c.Turma) {
 			continue
 		}
-		pa := propostaAluno{ID: p.ID, Tema: p.Tema, Genero: p.Genero, Enunciado: p.Enunciado, Prazo: p.Prazo}
+		pa := propostaAluno{ID: p.ID, Tema: p.Tema, Genero: p.Genero, Enunciado: p.Enunciado, Prazo: p.Prazo, Modalidade: p.Modalidade}
 		for _, t := range textos {
 			if t.PropostaID != nil && *t.PropostaID == p.ID {
 				pa.Entrega = &entregaAluno{TextoID: t.ID, Status: t.Status, PodeReenviar: t.Status == dominio.StatusPendente, EnviadaEm: t.CriadoEm}

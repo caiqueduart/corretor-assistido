@@ -36,10 +36,16 @@
                     <p class="area__texto">{{ atual.textoCorrigido }}</p>
                 </article>
 
-                @if (atual.notasEnem.length) {
-                    <section class="cartao" aria-labelledby="titulo-enem">
-                        <h2 class="cartao__titulo" id="titulo-enem">Sua nota nas competências do ENEM</h2>
-                        <app-quadro-enem [notas]="atual.notasEnem" />
+                @if (atual.avaliacao; as avaliacao) {
+                    <section class="cartao" aria-labelledby="titulo-nota">
+                        <h2 class="cartao__titulo" id="titulo-nota">
+                            {{ avaliacao.modalidade === 'enem' ? 'Sua nota no modelo ENEM' : 'Sua nota' }}
+                        </h2>
+                        <app-quadro-notas
+                            [notas]="avaliacao.notas"
+                            [total]="{ valor: avaliacao.nota, maximo: avaliacao.notaMaxima }"
+                            [detalhes]="true"
+                        />
                     </section>
                 }
 
@@ -95,6 +101,7 @@
                             @if (enviandoPara() === proposta.id) {
                                 <app-envio-aluno
                                     [propostaId]="proposta.id"
+                                    [enem]="proposta.modalidade === 'enem'"
                                     [reenvio]="!!proposta.entrega"
                                     (enviado)="aoEnviar($event)"
                                     (cancelado)="enviandoPara.set(null)"

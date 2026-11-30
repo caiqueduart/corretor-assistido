@@ -213,7 +213,7 @@ func (d *demo) criarConteudo() error {
 		prazo := d.agora.AddDate(0, 0, p.prazoDias).Format(time.DateOnly)
 		d.relogio(criada)
 		proposta, err := d.st.CriarProposta(d.ctx, dominio.Proposta{
-			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Enem: p.enem,
+			Tema: p.tema, Genero: p.genero, Enunciado: p.enunciado, Turmas: p.turmas, Prazo: &prazo, CriadoPor: &autor.ID, Modalidade: modalidadeDe(p.enem),
 		})
 		if err != nil {
 			return err
@@ -232,7 +232,7 @@ func (d *demo) criarConteudo() error {
 			alunos = append(alunos[len(alunos)-1:], alunos[:len(alunos)-1]...)
 		}
 		for j, situacao := range planos[i] {
-			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, p.enem); err != nil {
+			if err := d.criarRedacao(alunos[j], p.tema, p.frases, situacao, criada, &proposta.ID, modalidadeDe(p.enem)); err != nil {
 				return err
 			}
 		}
@@ -259,7 +259,7 @@ func (d *demo) criarConteudo() error {
 		{"2026091008", nova, 2}, {"2026082002", pendente, 1},
 	}
 	for _, a := range avulsas {
-		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, false); err != nil {
+		if err := d.criarRedacao(buscarAluno(a.aluno), "Um fim de semana diferente", frasesAvulsas, a.situacao, d.em(a.dias, 10, 0), nil, dominio.ModalidadeConvencional); err != nil {
 			return err
 		}
 	}
@@ -305,11 +305,20 @@ func (d *demo) decidir(ap dominio.Apontamento, grupo string) dominio.Decisao {
 	}
 }
 
-// montarTexto sorteia frases: 6 em dois parágrafos, ou 8 em quatro nas redações do ENEM.
+func modalidadeDe(enem bool) string {
+	if enem {
+		return dominio.ModalidadeEnem
+	}
+	return dominio.ModalidadeConvencional
+}
+
+// montarTexto sorteia frases: 6 em dois parágrafos, ou até 12 em quatro nas redações do ENEM
+// (perto das 20 linhas da folha; algumas ficam curtas, para o aviso aparecer).
 func (d *demo) montarTexto(frases []string, enem bool) string {
 	n, por := 6, 3
 	if enem {
-		n, por = 8, 2
+		n = min(len(frases), 12) / 4 * 4
+		por = n / 4
 	}
 	ordem := d.rnd.Perm(len(frases))[:n]
 	var paragrafos []string
@@ -323,27 +332,31 @@ func (d *demo) montarTexto(frases []string, enem bool) string {
 	return strings.Join(paragrafos, "\n\n")
 }
 
-// validarNota simula o professor: na maioria das vezes concorda com a IA,
-// às vezes ajusta um nível (mais vezes para baixo em argumentação e intervenção).
-func (d *demo) validarNota(n dominio.NotaEnem) int {
+// validarNota simula o professor: na maioria das vezes concorda com a IA, às vezes ajusta
+// um nível (sobe a norma e o tema; desce argumentação, coesão e intervenção).
+func (d *demo) validarNota(n dominio.Nota, indice int) int {
+	nivel := 40
+	if n.NotaMaxima != 200 {
+		nivel = 1
+	}
 	r := d.rnd.Float64()
 	passo := 0
 	switch {
 	case r < 0.62:
 	case r < 0.80:
-		passo = -40
-		if n.Competencia < 3 {
-			passo = 40
+		passo = -nivel
+		if indice < 2 {
+			passo = nivel
 		}
 	case r < 0.94:
-		passo = 40
-		if n.Competencia >= 3 {
-			passo = -40
+		passo = nivel
+		if indice >= 2 {
+			passo = -nivel
 		}
 	default:
-		passo = -80
+		passo = -2 * nivel
 	}
-	return min(max(n.NotaIA+passo, 0), dominio.NotaEnemMaxima)
+	return min(max(n.NotaIA+passo, 0), n.NotaMaxima)
 }
 
 // entre devolve um horário aleatório entre a e b (sem passar de agora menos 10 min).
@@ -358,7 +371,8 @@ func (d *demo) entre(a, b time.Time) time.Time {
 	return a.Add(time.Duration(d.rnd.Int64N(int64(b.Sub(a)))))
 }
 
-func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situacao string, desde time.Time, propostaID *string, enem bool) error {
+func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situacao string, desde time.Time, propostaID *string, modalidade string) error {
+	enem := modalidade == dominio.ModalidadeEnem
 	prof := d.professorDa(aluno.turma)
 	doAluno := strings.HasSuffix(situacao, "-aluno")
 	situacao = strings.TrimSuffix(situacao, "-aluno")
@@ -405,19 +419,21 @@ func (d *demo) criarRedacao(aluno alunoDemo, tema string, frases []string, situa
 			}
 		}
 		t.Apontamentos = res.Apontamentos
-		if enem {
-			notas, err := corretor.AvaliarEnem(d.ctx, corretor.Simulado{}, conteudo, tema, len(res.Apontamentos))
-			if err != nil {
-				return err
-			}
-			validadas := map[string]int{nova: 0, parcial: 2, quase: 4, devolvida: 5}[situacao]
-			for i := range notas[:validadas] {
-				nota, quando := d.validarNota(notas[i]), d.entre(avaliado, enviado)
-				notas[i].NotaProfessor, notas[i].DecididoPor, notas[i].DecididoEm = &nota, &prof.ID, &quando
-			}
-			t.NotasEnem = notas
-			d.contagem["com notas do ENEM"]++
+		pedido := corretor.PedidoAvaliacao{
+			Modalidade: modalidade, Texto: conteudo, Tema: tema,
+			Itens: dominio.ItensDe(modalidade, d.cfg.PesosConvencionais), Desvios: len(res.Apontamentos),
 		}
+		notas, err := corretor.Avaliar(d.ctx, corretor.Simulado{}, pedido, d.cfg.PesosConvencionais)
+		if err != nil {
+			return err
+		}
+		validadas := map[string]int{nova: 0, parcial: 2, quase: len(notas) - 1, devolvida: len(notas)}[situacao]
+		for i := range notas[:validadas] {
+			nota, quando := d.validarNota(notas[i], i), d.entre(avaliado, enviado)
+			notas[i].NotaProfessor, notas[i].DecididoPor, notas[i].DecididoEm = &nota, &prof.ID, &quando
+		}
+		t.Notas = notas
+		d.contagem["notas "+modalidade]++
 		if situacao == devolvida {
 			comentario := comentariosProfessor[d.rnd.IntN(len(comentariosProfessor))]
 			t.Status, t.ComentarioProfessor = dominio.StatusConcluido, comentario
@@ -511,7 +527,7 @@ func (d *demo) resumo(pasta string) error {
 	fmt.Printf("  Redações: %d devolvidas, %d em revisão, %d aguardando a IA (%d com falha), %d enviadas pelo aluno\n",
 		d.contagem[devolvida], d.contagem[nova]+d.contagem[parcial]+d.contagem[quase], d.contagem[pendente]+d.contagem[falhou],
 		d.contagem[falhou], d.contagem["enviadas pelo aluno"])
-	fmt.Printf("  Competências do ENEM: %d redações com notas sugeridas\n", d.contagem["com notas do ENEM"])
+	fmt.Printf("  Notas sugeridas: %d redações no modelo ENEM e %d na correção convencional\n", d.contagem["notas enem"], d.contagem["notas convencional"])
 	fmt.Println("\nContas (e-mail / senha):")
 	for _, u := range usuariosDemo {
 		situacao := ""

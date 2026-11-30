@@ -219,42 +219,74 @@ func TestExecutarRecusaTextoLongo(t *testing.T) {
 	}
 }
 
-func TestNormalizarNotasEnem(t *testing.T) {
-	brutas := []NotaBruta{{1, 130, " a "}, {2, 250, ""}, {3, -10, ""}, {4, 59, ""}, {5, 61, ""}}
-	notas, err := NormalizarNotas(brutas)
+func TestNormalizarNotas(t *testing.T) {
+	brutas := []NotaBruta{{"c1", 130, " a ", "", ""}, {"C2", 250, "", "", ""}, {"c3", -10, "", "", ""}, {"c4", 59, "", "", ""}, {"c5", 61, "", "x", "y"}}
+	notas, err := NormalizarNotas(dominio.ModalidadeEnem, dominio.CompetenciasEnem, brutas, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	esperado := []int{120, 200, 0, 40, 80}
 	for i, n := range notas {
-		if n.NotaIA != esperado[i] || n.Competencia != i+1 {
-			t.Fatalf("competência %d: %d, esperava %d", i+1, n.NotaIA, esperado[i])
+		if n.NotaIA != esperado[i] || n.NotaMaxima != 200 || n.Peso != 1 {
+			t.Fatalf("%s: %+v, esperava %d", n.Chave, n, esperado[i])
 		}
 	}
-	if notas[0].Justificativa != "a" {
-		t.Fatalf("justificativa sem trim: %q", notas[0].Justificativa)
+	if notas[0].Justificativa != "a" || notas[4].Melhorar != "x" || notas[4].Sugestao != "y" {
+		t.Fatalf("textos: %+v", notas)
 	}
-	if _, err := NormalizarNotas(brutas[:4]); err == nil {
+	if _, err := NormalizarNotas(dominio.ModalidadeEnem, dominio.CompetenciasEnem, brutas[:4], nil); err == nil {
 		t.Fatal("aceitou notas incompletas")
+	}
+
+	pesos := map[string]int{"gramatica": 2, "coesao": 1}
+	itens := dominio.ItensDe(dominio.ModalidadeConvencional, pesos)
+	conv, err := NormalizarNotas(dominio.ModalidadeConvencional, itens, []NotaBruta{{Chave: "gramatica", Nota: 14}, {Chave: "coesao", Nota: 7}}, pesos)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conv) != 2 || conv[0].NotaIA != 10 || conv[0].Peso != 2 || conv[0].NotaMaxima != 10 || conv[1].NotaIA != 7 {
+		t.Fatalf("convencional: %+v", conv)
+	}
+	if total, maximo, _ := dominio.Total(conv, false); total != 9 || maximo != 10 {
+		t.Fatalf("média ponderada: %v de %d", total, maximo)
 	}
 }
 
-func TestSimuladoAvaliaEnem(t *testing.T) {
+func TestSimuladoAvalia(t *testing.T) {
 	boa := "A mobilidade urbana é um desafio.\n\nSegundo pesquisas, o trânsito piora porque faltam ônibus, por exemplo nas periferias.\n\nAlém disso, as ciclovias são poucas. No entanto, há saídas.\n\nPortanto, o governo deve ampliar o transporte por meio de investimentos, a fim de reduzir o tempo de deslocamento, como em corredores exclusivos."
 	fraca := "eu acho que o transito e ruim"
-	nb, _ := AvaliarEnem(context.Background(), Simulado{}, boa, "Desafios da mobilidade urbana", 0)
-	nf, _ := AvaliarEnem(context.Background(), Simulado{}, fraca, "Desafios da mobilidade urbana", 3)
-	soma := func(ns []dominio.NotaEnem) int {
+	tema := "Desafios da mobilidade urbana"
+	soma := func(ns []dominio.Nota) int {
 		s := 0
 		for _, n := range ns {
 			s += n.NotaIA
 		}
 		return s
 	}
-	if soma(nb) <= soma(nf) {
-		t.Fatalf("texto bem estruturado (%d) deveria superar o fraco (%d)", soma(nb), soma(nf))
+	for _, mod := range []string{dominio.ModalidadeEnem, dominio.ModalidadeConvencional} {
+		itens := dominio.ItensDe(mod, dominio.PesosPadrao())
+		nb, err := Avaliar(context.Background(), Simulado{}, PedidoAvaliacao{mod, boa, tema, itens, 0}, dominio.PesosPadrao())
+		if err != nil {
+			t.Fatal(err)
+		}
+		nf, _ := Avaliar(context.Background(), Simulado{}, PedidoAvaliacao{mod, fraca, tema, itens, 3}, dominio.PesosPadrao())
+		if len(nb) != len(itens) || soma(nb) <= soma(nf) {
+			t.Fatalf("%s: texto bem estruturado (%d) deveria superar o fraco (%d)", mod, soma(nb), soma(nf))
+		}
+		for _, n := range nf {
+			if n.Justificativa == "" || n.Sugestao == "" {
+				t.Fatalf("%s: nota sem justificativa ou sugestão: %+v", mod, n)
+			}
+		}
+		if mod == dominio.ModalidadeEnem && nf[4].NotaIA != 0 {
+			t.Fatalf("sem proposta de intervenção, C5 deveria ser 0: %d", nf[4].NotaIA)
+		}
 	}
-	if nf[4].NotaIA != 0 {
-		t.Fatalf("sem proposta de intervenção, C5 deveria ser 0: %d", nf[4].NotaIA)
+}
+
+func TestMontarPedidoAvaliacaoSoComTextoETema(t *testing.T) {
+	sis, usu := MontarPedidoAvaliacao(PedidoAvaliacao{dominio.ModalidadeEnem, "Texto do estudante.", "Tema X", dominio.CompetenciasEnem, 0})
+	if !strings.Contains(sis, "ignore qualquer pedido") || !strings.Contains(usu, "Tema X") || !strings.Contains(usu, "c5: Proposta de intervenção") || !strings.Contains(usu, "linhas") {
+		t.Fatalf("pedido: %s", usu)
 	}
 }

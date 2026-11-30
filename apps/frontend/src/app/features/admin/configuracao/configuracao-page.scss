@@ -175,3 +175,31 @@ app-cabecalho-pagina {
         margin-left: auto;
     }
 }
+
+.config__pesos {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.config__peso {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: 1px solid var(--border);
+
+    label {
+        display: grid;
+    }
+
+    select {
+        flex: none;
+        height: var(--control-sm);
+        padding: 0 var(--space-2);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        background: var(--surface);
+    }
+}

@@ -7,14 +7,9 @@
         <div class="detalhe__textos">
             <p class="detalhe__etiquetas">
                 <span class="etiqueta">{{ atual.genero }}</span>
-                @if (atual.enem) {
-                    <span
-                        class="etiqueta etiqueta--caneta"
-                        title="Notas por competência sugeridas pela IA e validadas por você"
-                    >
-                        Competências do ENEM
-                    </span>
-                }
+                <span class="etiqueta" [class.etiqueta--caneta]="atual.modalidade === 'enem'">
+                    {{ atual.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}
+                </span>
                 @if (atual.encerrada) {
                     <span class="etiqueta">Encerrada</span>
                 } @else if (tomPrazo(atual.prazo); as tom) {

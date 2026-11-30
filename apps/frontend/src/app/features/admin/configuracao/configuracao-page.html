@@ -22,8 +22,76 @@
 
     <form class="config" (submit)="$event.preventDefault(); salvar()" novalidate>
         <fieldset class="config__bloco">
-            <legend class="config__legenda">Critérios de correção</legend>
-            <p class="config__explicacao">O que a IA deve apontar no texto do estudante.</p>
+            <legend class="config__legenda">Modalidades de correção</legend>
+            <p class="config__explicacao">
+                Cada proposta escolhe a modalidade. Esta é a que vem marcada nas propostas novas. Redações avulsas usam
+                a correção convencional.
+            </p>
+
+            <div class="config__criterios" role="radiogroup" aria-label="Modalidade padrão">
+                <label
+                    class="escolha config__criterio"
+                    [class.config__criterio--marcado]="rascunho().modalidade === 'enem'"
+                >
+                    <input
+                        type="radio"
+                        name="modalidade"
+                        [checked]="rascunho().modalidade === 'enem'"
+                        (change)="definirModalidade('enem')"
+                    />
+                    <span class="escolha__textos">
+                        <span class="escolha__titulo">Modelo ENEM</span>
+                        <span class="escolha__dica"
+                            >5 competências oficiais, de 0 a 200; nota até 1000; 20 a 30 linhas.</span
+                        >
+                    </span>
+                </label>
+                <label
+                    class="escolha config__criterio"
+                    [class.config__criterio--marcado]="rascunho().modalidade === 'convencional'"
+                >
+                    <input
+                        type="radio"
+                        name="modalidade"
+                        [checked]="rascunho().modalidade === 'convencional'"
+                        (change)="definirModalidade('convencional')"
+                    />
+                    <span class="escolha__textos">
+                        <span class="escolha__titulo">Correção convencional</span>
+                        <span class="escolha__dica">Critérios abaixo, de 0 a 10; a nota é a média ponderada.</span>
+                    </span>
+                </label>
+            </div>
+
+            <div class="config__pesos">
+                <p class="campo__rotulo">Critérios da correção convencional</p>
+                @for (criterio of criteriosConvencionais; track criterio.chave) {
+                    <div class="config__peso">
+                        <label [for]="'peso-' + criterio.chave">
+                            <span class="escolha__titulo">{{ criterio.titulo }}</span>
+                            <span class="escolha__dica">{{ criterio.descricao }}</span>
+                        </label>
+                        <select
+                            [id]="'peso-' + criterio.chave"
+                            [value]="rascunho().pesos[criterio.chave] || 0"
+                            (change)="definirPeso(criterio.chave, +$any($event.target).value)"
+                        >
+                            @for (peso of opcoesPeso; track peso) {
+                                <option [value]="peso">{{ peso === 0 ? 'Desligado' : 'Peso ' + peso }}</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+
+            @if (erroPesos(); as mensagem) {
+                <p class="campo__erro" role="alert">{{ mensagem }}</p>
+            }
+        </fieldset>
+
+        <fieldset class="config__bloco">
+            <legend class="config__legenda">Erros apontados no texto</legend>
+            <p class="config__explicacao">O que a IA marca no texto do estudante, nas duas modalidades.</p>
 
             <div class="config__criterios">
                 @for (criterio of criterios(); track criterio.id) {

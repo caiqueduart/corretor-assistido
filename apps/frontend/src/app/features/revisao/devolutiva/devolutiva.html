@@ -12,18 +12,18 @@
         <p class="devolutiva__recado">{{ atual.comentarioProfessor || 'Sem recado.' }}</p>
     </section>
 
-    @if (atual.notasEnem?.length) {
+    @if (atual.notas?.length) {
         <section class="devolutiva__bloco">
-            <h3 class="devolutiva__subtitulo">Competências do ENEM</h3>
-            <app-quadro-enem [notas]="notasEnem()" />
+            <h3 class="devolutiva__subtitulo">{{ enem() ? 'Nota no modelo ENEM' : 'Nota da redação' }}</h3>
+            <app-quadro-notas [notas]="notas()" [total]="total()" [detalhes]="true" />
 
             @if (notasFaltando()) {
                 <p class="devolutiva__nota">
                     {{
                         notasFaltando() === 1
-                            ? '1 competência ainda sem nota'
-                            : notasFaltando() + ' competências ainda sem nota'
-                    }}.
+                            ? '1 nota ainda sem validação'
+                            : notasFaltando() + ' notas ainda sem validação'
+                    }}; a nota final aparece quando todas forem validadas.
                 </p>
             }
         </section>

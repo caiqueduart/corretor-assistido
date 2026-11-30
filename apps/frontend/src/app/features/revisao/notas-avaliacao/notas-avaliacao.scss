@@ -7,13 +7,19 @@
     padding: var(--space-5);
 }
 
-.enem {
-    &__topo {
+.avaliacao {
+    &__topo,
+    &__cabeca {
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
         justify-content: space-between;
         gap: var(--space-3);
+    }
+
+    &__cabeca {
+        align-items: center;
+        gap: var(--space-2);
     }
 
     &__titulo {
@@ -23,7 +29,9 @@
 
     &__dica,
     &__descricao,
-    &__total-de {
+    &__total-de,
+    &__peso,
+    &__textos dd {
         color: var(--text-muted);
         font-size: var(--text-sm);
     }
@@ -56,22 +64,13 @@
         border-top: 1px solid var(--border);
     }
 
-    &__cabeca {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-    }
-
     &__nome {
         font-weight: var(--weight-semibold);
     }
 
-    &__c {
-        margin-right: var(--space-1);
-        color: var(--text-muted);
-        font-size: var(--text-xs);
+    &__peso {
+        margin-left: var(--space-1);
+        font-weight: var(--weight-regular);
     }
 
     &__niveis {
@@ -83,6 +82,11 @@
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         background: var(--surface-muted);
+
+        &--dez {
+            grid-template-columns: repeat(11, minmax(0, 1fr));
+            max-width: 32rem;
+        }
     }
 
     &__nivel {
@@ -122,11 +126,22 @@
         }
     }
 
-    &__justificativa {
-        display: flex;
+    &__textos {
+        display: grid;
         gap: var(--space-2);
-        color: var(--text-muted);
-        font-size: var(--text-sm);
+        margin: 0;
+
+        dt {
+            display: flex;
+            align-items: center;
+            gap: var(--space-1);
+            font-size: var(--text-xs);
+            font-weight: var(--weight-medium);
+        }
+
+        dd {
+            margin: 0;
+        }
     }
 
     &__aceitar {

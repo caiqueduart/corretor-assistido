@@ -72,6 +72,9 @@
             <div class="campo">
                 <label for="campo-texto">Ou cole o texto</label>
                 <textarea id="campo-texto" rows="8" formControlName="textoColado"></textarea>
+                @if (avisoLinhas(); as aviso) {
+                    <p class="campo__dica importar__linhas">{{ aviso }}</p>
+                }
             </div>
         }
 

@@ -54,7 +54,7 @@ type propostaDemo struct {
 	turmas    []string
 	prazoDias int // em relação a hoje
 	encerrada bool
-	enem      bool // avalia as competências do ENEM (o padrão do dissertativo-argumentativo)
+	enem      bool // modalidade ENEM; as demais usam a correção convencional
 	criadaHa  int  // dias atrás
 	frases    []string
 }

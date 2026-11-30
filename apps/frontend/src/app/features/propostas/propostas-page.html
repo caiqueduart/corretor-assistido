@@ -62,7 +62,7 @@
                 <li>
                     <a class="proposta" [routerLink]="['/propostas', proposta.id]">
                         <span class="proposta__meta"
-                            >{{ proposta.genero }}{{ proposta.enem ? ' · ENEM' : '' }} ·
+                            >{{ proposta.genero }}{{ proposta.modalidade === 'enem' ? ' · ENEM' : ' · Convencional' }} ·
                             {{ proposta.turmas.join(', ') }}</span
                         >
                         <span class="proposta__tema">{{ proposta.tema }}</span>

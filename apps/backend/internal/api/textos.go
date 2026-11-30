@@ -397,8 +397,9 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		return
 	}
 	// Com a avaliação do ENEM ligada na proposta, a correção também sugere as notas.
+	// A correção também sugere as notas da modalidade (ENEM ou convencional); o tema ajuda a avaliar.
 	tema := ""
-	if t.Enem && t.PropostaID != nil {
+	if t.PropostaID != nil {
 		p, err := s.st.BuscarProposta(r.Context(), *t.PropostaID)
 		if err != nil {
 			s.falhaInterna(w, r, err)
@@ -406,7 +407,7 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		}
 		tema = p.Tema
 	}
-	pronto := s.agendarCorrecao(t, m, cfg.Criterios, tema, u)
+	pronto := s.agendarCorrecao(t, m, cfg, tema, u)
 	if !valorBool(r.URL.Query().Get("aguardar")) {
 		escrever(w, http.StatusAccepted, t)
 		return
@@ -426,8 +427,9 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 
 // agendarCorrecao roda a correção em segundo plano, respeitando o limite de
 // correções simultâneas. O canal devolvido fecha quando ela termina.
-// Com tema preenchido, sugere também as notas das competências do ENEM.
-func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, criterios []string, tema string, u dominio.Usuario) <-chan struct{} {
+// Além dos apontamentos, sugere as notas por item da modalidade do texto.
+func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg dominio.Configuracao, tema string, u dominio.Usuario) <-chan struct{} {
+	criterios := cfg.Criterios
 	pronto := make(chan struct{})
 	s.jobs.Add(1)
 	go func() {
@@ -466,20 +468,22 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, criterios 
 			falhar(corretor.MensagemProfessor(err))
 			return
 		}
-		var notas []dominio.NotaEnem
-		if t.Enem {
-			if notas, err = corretor.AvaliarEnem(ctx, m, t.Conteudo, tema, len(res.Apontamentos)); err != nil {
-				s.log.Warn("avaliação do ENEM falhou", "texto", t.ID, "motor", m.Nome(), "erro", err)
-				falhar(corretor.MensagemProfessor(err))
-				return
-			}
+		pedido := corretor.PedidoAvaliacao{
+			Modalidade: t.Modalidade, Texto: t.Conteudo, Tema: tema,
+			Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais), Desvios: len(res.Apontamentos),
+		}
+		notas, err := corretor.Avaliar(ctx, m, pedido, cfg.PesosConvencionais)
+		if err != nil {
+			s.log.Warn("avaliação falhou", "texto", t.ID, "motor", m.Nome(), "modalidade", t.Modalidade, "erro", err)
+			falhar(corretor.MensagemProfessor(err))
+			return
 		}
 		dur = time.Since(inicio).Round(time.Millisecond)
 		ctxS, cancelS := bg()
 		defer cancelS()
 		err = s.st.SalvarCorrecao(ctxS, t.ID, store.ResultadoCorrecao{
 			Motor: res.Motor, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
-			Comentario: res.Comentario, Descartados: res.Descartados, NotasEnem: notas,
+			Comentario: res.Comentario, Descartados: res.Descartados, Notas: notas,
 		})
 		if errors.Is(err, store.ErrNaoEncontrado) {
 			s.log.Info("texto excluído durante a correção", "texto", t.ID)
@@ -659,12 +663,12 @@ func (s *Servidor) devolutiva(w http.ResponseWriter, r *http.Request, u dominio.
 	escrever(w, http.StatusOK, montarDevolutiva(t))
 }
 
-// validarNotasEnem registra as notas do professor para as competências do ENEM.
-func (s *Servidor) validarNotasEnem(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
+// validarNotas registra as notas do professor por item (competência do ENEM ou critério convencional).
+func (s *Servidor) validarNotas(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
 	var in struct {
 		Notas []struct {
-			Competencia int  `json:"competencia"`
-			Nota        *int `json:"nota"`
+			Chave string `json:"chave"`
+			Nota  *int   `json:"nota"`
 		} `json:"notas"`
 	}
 	if !lerJSON(w, r, &in) {
@@ -674,40 +678,40 @@ func (s *Servidor) validarNotasEnem(w http.ResponseWriter, r *http.Request, u do
 		falha(w, http.StatusUnprocessableEntity, "notas_obrigatorias", "Informe ao menos uma nota.")
 		return
 	}
-	notas := map[int]*int{}
+	notas := map[string]*int{}
+	partes := make([]string, 0, len(in.Notas))
 	for _, n := range in.Notas {
-		if n.Competencia < 1 || n.Competencia > len(dominio.CompetenciasEnem) {
-			falha(w, http.StatusUnprocessableEntity, "competencia_invalida", "Use as competências de 1 a 5.")
-			return
-		}
-		if n.Nota != nil && !dominio.NotaEnemValida(*n.Nota) {
-			falha(w, http.StatusUnprocessableEntity, "nota_invalida", "Use uma das notas oficiais: 0, 40, 80, 120, 160 ou 200.")
-			return
-		}
-		notas[n.Competencia] = n.Nota
-	}
-	id := r.PathValue("id")
-	out, err := s.st.ValidarNotasEnem(r.Context(), id, notas, u.ID)
-	if err != nil {
-		s.falhaStore(w, r, err, "Texto")
-		return
-	}
-	var partes []string
-	for _, n := range in.Notas {
+		chave := strings.ToLower(strings.TrimSpace(n.Chave))
+		notas[chave] = n.Nota
 		v := "desfeita"
 		if n.Nota != nil {
 			v = strconv.Itoa(*n.Nota)
 		}
-		partes = append(partes, fmt.Sprintf("c%d=%s", n.Competencia, v))
+		partes = append(partes, chave+"="+v)
 	}
-	s.auditar(r, &u, "validar_notas_enem", "texto", id, strings.Join(partes, " "))
-	escrever(w, http.StatusOK, map[string]any{"notas_enem": out})
+	id := r.PathValue("id")
+	out, err := s.st.ValidarNotas(r.Context(), id, notas, u.ID)
+	var invalida store.ErrNotaInvalida
+	if errors.As(err, &invalida) {
+		falha(w, http.StatusUnprocessableEntity, "nota_invalida", invalida.Error())
+		return
+	}
+	if err != nil {
+		s.falhaStore(w, r, err, "Texto")
+		return
+	}
+	s.auditar(r, &u, "validar_notas", "texto", id, strings.Join(partes, " "))
+	escrever(w, http.StatusOK, map[string]any{"notas": out})
 }
 
 type notaDevolutiva struct {
-	Competencia int    `json:"competencia"`
-	Titulo      string `json:"titulo"`
-	Nota        int    `json:"nota"`
+	Chave         string `json:"chave"`
+	Titulo        string `json:"titulo"`
+	Nota          int    `json:"nota"`
+	NotaMaxima    int    `json:"nota_maxima"`
+	Justificativa string `json:"justificativa"`
+	Melhorar      string `json:"melhorar"`
+	Sugestao      string `json:"sugestao"`
 }
 
 // montarDevolutiva é o que o estudante recebe: só os apontamentos validados pelo professor.
@@ -716,15 +720,6 @@ func montarDevolutiva(t dominio.Texto) map[string]any {
 	for _, a := range t.Apontamentos {
 		if a.Validado() {
 			itens = append(itens, itemReescrita{a.Criterio, a.Trecho, a.Correcao(), a.Explicacao})
-		}
-	}
-	// Só a nota validada pelo professor chega ao estudante.
-	var notas []notaDevolutiva
-	total := 0
-	for _, n := range t.NotasEnem {
-		if n.NotaProfessor != nil {
-			notas = append(notas, notaDevolutiva{n.Competencia, dominio.TituloCompetencia(n.Competencia), *n.NotaProfessor})
-			total += *n.NotaProfessor
 		}
 	}
 	d := map[string]any{
@@ -738,9 +733,18 @@ func montarDevolutiva(t dominio.Texto) map[string]any {
 		"segmentos":       dominio.Segmentar(t.Conteudo, t.Apontamentos),
 		"para_reescrita":  itens,
 	}
-	if len(notas) > 0 {
-		d["notas_enem"] = notas
-		d["nota_enem_total"] = total
+	// Só as notas validadas pelo professor chegam ao estudante.
+	if total, maximo, ok := dominio.Total(t.Notas, true); ok {
+		notas := make([]notaDevolutiva, 0, len(t.Notas))
+		for _, n := range t.Notas {
+			notas = append(notas, notaDevolutiva{n.Chave, n.Titulo, *n.NotaProfessor, n.NotaMaxima, n.Justificativa, n.Melhorar, n.Sugestao})
+		}
+		d["avaliacao"] = map[string]any{
+			"modalidade":  dominio.ModalidadeDasNotas(t.Notas),
+			"nota":        total,
+			"nota_maxima": maximo,
+			"notas":       notas,
+		}
 	}
 	return d
 }

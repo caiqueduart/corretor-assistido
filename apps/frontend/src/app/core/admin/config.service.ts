@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 
+import { CRITERIOS_CONVENCIONAIS, Modalidade } from '../redacoes/redacao.model';
+
 /** Perfil padrão do back-end; não pode ser removido. */
 export const GRUPO_NAO_INFORMADO = 'Não informado';
 
@@ -17,6 +19,11 @@ export const GRUPOS_PADRAO: readonly string[] = [
     'Bilíngue / outra língua materna',
 ];
 export const LIMIAR_PADRAO = 15;
+
+/** Peso de cada critério da correção convencional: 0 desliga, até 3. */
+export type PesosConvencionais = Readonly<Record<string, number>>;
+export const PESO_MAXIMO = 3;
+export const PESOS_PADRAO: PesosConvencionais = Object.fromEntries(CRITERIOS_CONVENCIONAIS.map((c) => [c.chave, 1]));
 
 export const LIMITES_CONFIG = {
     limiarMinimo: 5,
@@ -34,6 +41,9 @@ export interface ConfiguracaoCorrecao {
     readonly criterios: readonly string[];
     readonly grupos: readonly string[];
     readonly limiarVies: number;
+    /** Modalidade das propostas novas. */
+    readonly modalidadePadrao: Modalidade;
+    readonly pesosConvencionais: PesosConvencionais;
     readonly atualizadoEm: string | null;
     readonly atualizadoPor: string | null;
 }
@@ -48,6 +58,8 @@ export interface NovaConfiguracao {
     readonly criterios: readonly string[];
     readonly grupos: readonly string[];
     readonly limiarVies: number;
+    readonly modalidadePadrao?: Modalidade;
+    readonly pesosConvencionais?: PesosConvencionais;
 }
 
 interface EstadoConfiguracaoApi {
@@ -55,6 +67,8 @@ interface EstadoConfiguracaoApi {
         readonly criterios: string[];
         readonly grupos: string[];
         readonly limiar_vies: number;
+        readonly modalidade_padrao?: Modalidade;
+        readonly pesos_convencionais?: Record<string, number>;
         readonly atualizado_em: string | null;
         readonly atualizado_por: string | null;
     };
@@ -72,6 +86,8 @@ function deApi(r: EstadoConfiguracaoApi): EstadoConfiguracao {
             criterios: c.criterios,
             grupos: c.grupos,
             limiarVies: c.limiar_vies,
+            modalidadePadrao: c.modalidade_padrao ?? 'enem',
+            pesosConvencionais: { ...PESOS_PADRAO, ...c.pesos_convencionais },
             atualizadoEm,
             atualizadoPor: c.atualizado_por,
         },
@@ -97,6 +113,8 @@ export class ConfigService {
     readonly criterios = computed(() => this.ativa()?.criterios ?? CRITERIOS_DA_POC);
     /** Pontos percentuais acima da média que disparam o alerta de possível viés. */
     readonly limiarVies = computed(() => this.ativa()?.limiarVies ?? LIMIAR_PADRAO);
+    /** Modalidade sugerida nas propostas novas. */
+    readonly modalidadePadrao = computed<Modalidade>(() => this.ativa()?.modalidadePadrao ?? 'enem');
 
     async obter(): Promise<EstadoConfiguracao> {
         const estado = await firstValueFrom(this.http.get<EstadoConfiguracaoApi>('/api/config').pipe(map(deApi)));
@@ -107,7 +125,13 @@ export class ConfigService {
     }
 
     async salvar(nova: NovaConfiguracao): Promise<EstadoConfiguracao> {
-        const corpo = { criterios: nova.criterios, grupos: nova.grupos, limiar_vies: nova.limiarVies };
+        const corpo = {
+            criterios: nova.criterios,
+            grupos: nova.grupos,
+            limiar_vies: nova.limiarVies,
+            ...(nova.modalidadePadrao ? { modalidade_padrao: nova.modalidadePadrao } : {}),
+            ...(nova.pesosConvencionais ? { pesos_convencionais: nova.pesosConvencionais } : {}),
+        };
         const estado = await firstValueFrom(
             this.http.put<EstadoConfiguracaoApi>('/api/config', corpo).pipe(map(deApi)),
         );

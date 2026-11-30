@@ -26,12 +26,15 @@ type entradaProposta struct {
 	// Prazo: "AAAA-MM-DD", "" ou null para remover. Ausente = não muda.
 	Prazo     json.RawMessage `json:"prazo"`
 	Encerrada *bool           `json:"encerrada"`
-	// Enem liga a avaliação pelas competências do ENEM. Ausente na criação = ligada só no dissertativo-argumentativo.
-	Enem *bool `json:"enem"`
+	// Modalidade de correção: "enem" ou "convencional". Ausente na criação = a padrão da configuração.
+	Modalidade *string `json:"modalidade"`
 }
 
 // validarProposta limpa os campos presentes e devolve o primeiro erro de validação.
 func validarProposta(in *entradaProposta) *erroValidacao {
+	if in.Modalidade != nil && !dominio.ModalidadeValida(*in.Modalidade) {
+		return invalido("modalidade_invalida", "Use a modalidade \"enem\" ou \"convencional\".")
+	}
 	if in.Tema != nil {
 		t := strings.TrimSpace(*in.Tema)
 		if len([]rune(t)) < 3 || len([]rune(t)) > 200 {
@@ -141,9 +144,13 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 	if in.Enunciado != nil {
 		p.Enunciado = *in.Enunciado
 	}
-	p.Enem = p.Genero == dominio.GeneroEnemPadrao
-	if in.Enem != nil {
-		p.Enem = *in.Enem
+	if in.Modalidade != nil {
+		p.Modalidade = *in.Modalidade
+	} else if cfg, err := s.st.ObterConfiguracao(r.Context()); err == nil {
+		p.Modalidade = cfg.ModalidadePadrao
+	} else {
+		s.falhaInterna(w, r, err)
+		return
 	}
 	p, err := s.st.CriarProposta(r.Context(), p)
 	if err != nil {
@@ -168,7 +175,7 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
 		return
 	}
-	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada, Enem: in.Enem}
+	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada, Modalidade: in.Modalidade}
 	if in.Turmas != nil {
 		alt.Turmas = *in.Turmas
 	}
@@ -191,8 +198,8 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 	if in.Encerrada != nil {
 		mudou = append(mudou, "encerrada="+strconv.FormatBool(*in.Encerrada))
 	}
-	if in.Enem != nil {
-		mudou = append(mudou, "enem="+strconv.FormatBool(*in.Enem))
+	if in.Modalidade != nil {
+		mudou = append(mudou, "modalidade="+*in.Modalidade)
 	}
 	s.auditar(r, &u, "alterar_proposta", "proposta", id, strings.Join(mudou, " "))
 	escrever(w, http.StatusOK, p)

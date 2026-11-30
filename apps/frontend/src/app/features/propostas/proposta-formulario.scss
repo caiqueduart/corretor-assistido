@@ -20,6 +20,37 @@
         padding: var(--space-5) var(--space-6);
     }
 
+    &__modalidades {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        border: 0;
+
+        @media (width >= 640px) {
+            grid-template-columns: 1fr 1fr;
+
+            legend {
+                grid-column: 1 / -1;
+            }
+        }
+
+        legend {
+            margin-bottom: var(--space-1);
+        }
+
+        .escolha {
+            padding: var(--space-3);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+
+            &:has(input:checked) {
+                border-color: var(--primary);
+                background: var(--primary-soft);
+            }
+        }
+    }
+
     &__grade {
         display: grid;
         gap: var(--space-4);
