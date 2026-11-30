@@ -60,6 +60,76 @@ type Resumo struct {
 	TotalTextos       int        `json:"total_textos"`
 	Concluidos        int        `json:"concluidos"`
 	LimiarVies        int        `json:"limiar_vies"`
+	Enem              *Enem      `json:"enem"` // nil quando nenhuma nota do ENEM foi validada
+}
+
+// CompetenciaEnem compara a nota sugerida pela IA com a validada pelo professor.
+type CompetenciaEnem struct {
+	Competencia    int    `json:"competencia"`
+	Titulo         string `json:"titulo"`
+	Avaliadas      int    `json:"avaliadas"`
+	MediaIA        int    `json:"media_ia"`
+	MediaProfessor int    `json:"media_professor"`
+	Concordancia   *int   `json:"concordancia"`    // % de notas iguais
+	DiferencaMedia int    `json:"diferenca_media"` // média de |IA − professor|, em pontos
+}
+
+// Enem resume as notas das competências nas redações com todas as notas validadas.
+type Enem struct {
+	Redacoes            int               `json:"redacoes"`
+	MediaTotalIA        int               `json:"media_total_ia"`
+	MediaTotalProfessor int               `json:"media_total_professor"`
+	Concordancia        *int              `json:"concordancia"`
+	Competencias        []CompetenciaEnem `json:"competencias"`
+}
+
+func calcularEnem(textos []dominio.Texto) *Enem {
+	n := len(dominio.CompetenciasEnem)
+	somaIA, somaProf, iguais, dif, qtd := make([]int, n), make([]int, n), make([]int, n), make([]int, n), make([]int, n)
+	e := &Enem{Competencias: []CompetenciaEnem{}}
+	totIA, totProf, totIguais, totNotas := 0, 0, 0, 0
+	for _, t := range textos {
+		completas := len(t.NotasEnem) == n
+		for _, nt := range t.NotasEnem {
+			if nt.NotaProfessor == nil {
+				completas = false
+			}
+		}
+		if !completas {
+			continue
+		}
+		e.Redacoes++
+		for _, nt := range t.NotasEnem {
+			i := nt.Competencia - 1
+			p := *nt.NotaProfessor
+			qtd[i]++
+			somaIA[i] += nt.NotaIA
+			somaProf[i] += p
+			dif[i] += int(math.Abs(float64(nt.NotaIA - p)))
+			totIA += nt.NotaIA
+			totProf += p
+			totNotas++
+			if nt.NotaIA == p {
+				iguais[i]++
+				totIguais++
+			}
+		}
+	}
+	if e.Redacoes == 0 {
+		return nil
+	}
+	media := func(soma, q int) int { return arred(float64(soma) / float64(q)) }
+	e.MediaTotalIA = media(totIA, e.Redacoes)
+	e.MediaTotalProfessor = media(totProf, e.Redacoes)
+	e.Concordancia = pct(totIguais, totNotas)
+	for i, c := range dominio.CompetenciasEnem {
+		e.Competencias = append(e.Competencias, CompetenciaEnem{
+			Competencia: c.Numero, Titulo: c.Titulo, Avaliadas: qtd[i],
+			MediaIA: media(somaIA[i], qtd[i]), MediaProfessor: media(somaProf[i], qtd[i]),
+			Concordancia: pct(iguais[i], qtd[i]), DiferencaMedia: media(dif[i], qtd[i]),
+		})
+	}
+	return e
 }
 
 // arred arredonda como Math.round do JavaScript (meio para cima).
@@ -107,6 +177,7 @@ func Calcular(textos []dominio.Texto, limiarVies int) Resumo {
 		}
 	}
 	r.DiscordanciaGeral, r.Decididos = discordancia(todos)
+	r.Enem = calcularEnem(corrigidos)
 
 	// Por critério, na ordem em que aparecem.
 	idxCrit := map[string]int{}

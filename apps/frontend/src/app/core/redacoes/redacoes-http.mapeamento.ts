@@ -1,4 +1,4 @@
-import { Apontamento, Decisao, Redacao, StatusRedacao } from './redacao.model';
+import { Apontamento, Decisao, NotaEnem, Redacao, StatusRedacao } from './redacao.model';
 
 /** Formatos do back-end (snake_case). Só os campos que a interface usa. */
 export type StatusApi = 'pendente' | 'corrigindo' | 'revisao' | 'concluido';
@@ -36,6 +36,24 @@ export interface TextoApi {
     readonly criado_em: string;
     readonly enviado_em: string | null;
     readonly apontamentos?: readonly ApontamentoApi[];
+    readonly enem?: boolean;
+    readonly notas_enem?: readonly NotaEnemApi[];
+}
+
+export interface NotaEnemApi {
+    readonly competencia: number;
+    readonly nota_ia: number;
+    readonly justificativa: string;
+    readonly nota_professor: number | null;
+}
+
+export function deNotaEnemApi(n: NotaEnemApi): NotaEnem {
+    return {
+        competencia: n.competencia,
+        notaIa: n.nota_ia,
+        justificativa: n.justificativa,
+        notaProfessor: n.nota_professor,
+    };
 }
 
 const STATUS: Readonly<Record<StatusApi, StatusRedacao>> = {
@@ -90,5 +108,7 @@ export function deTextoApi(t: TextoApi): Redacao {
         enviadaEm: t.enviado_em,
         exemplo: t.exemplo,
         erroCorrecao: t.erro_correcao || undefined,
+        enem: t.enem ?? false,
+        notasEnem: (t.notas_enem ?? []).map(deNotaEnemApi),
     };
 }

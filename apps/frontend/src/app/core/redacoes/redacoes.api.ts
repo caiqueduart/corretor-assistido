@@ -1,5 +1,10 @@
 import { Decisao, NovaRedacao, Redacao } from './redacao.model';
 
+export interface NotaValidada {
+    readonly competencia: number;
+    readonly nota: number | null;
+}
+
 /**
  * Contrato de acesso às redações. Em produção é atendido por `RedacoesHttpApi`
  * (back-end em Go); `RedacoesMockApi` fica para os testes.
@@ -23,6 +28,9 @@ export abstract class RedacoesApi {
     abstract decidirPendentes(id: string, decisao: Exclude<Decisao, 'ajustada'>): Promise<Redacao>;
 
     abstract salvarComentario(id: string, comentario: string): Promise<Redacao>;
+
+    /** Registra as notas do professor nas competências do ENEM (null desfaz a validação). */
+    abstract validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao>;
 
     /** Valida a revisão e libera a devolutiva ao estudante. */
     abstract enviarDevolutiva(id: string): Promise<Redacao>;

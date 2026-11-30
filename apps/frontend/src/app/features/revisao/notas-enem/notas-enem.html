@@ -1,0 +1,84 @@
+<header class="enem__topo">
+    <div>
+        <h2 class="enem__titulo" id="titulo-enem">Competências do ENEM</h2>
+        <p class="enem__dica">
+            @if (bloqueado()) {
+                Notas validadas na devolutiva. O ponto marca a sugestão da IA.
+            } @else {
+                A IA sugeriu as notas (marcadas com um ponto). Escolha a nota final de cada competência.
+            }
+        </p>
+    </div>
+
+    <p class="enem__total">
+        <span class="enem__total-numero">{{ totalProfessor() }}</span>
+        <span class="enem__total-de">
+            de 1000
+            @if (totalIa() !== totalProfessor() || pendentes()) {
+                · IA: {{ totalIa() }}
+            }
+        </span>
+    </p>
+</header>
+
+<ol class="enem__lista" aria-labelledby="titulo-enem">
+    @for (linha of linhas(); track linha.nota.competencia) {
+        @let nota = linha.nota;
+        <li class="enem__item">
+            <div class="enem__cabeca">
+                <p class="enem__nome">
+                    <span class="enem__c">C{{ nota.competencia }}</span>
+                    {{ linha.competencia?.titulo }}
+                </p>
+
+                @if (nota.notaProfessor === null) {
+                    <span class="etiqueta etiqueta--marca-texto">Falta validar</span>
+                } @else if (nota.notaProfessor === nota.notaIa) {
+                    <span class="etiqueta etiqueta--sucesso">Igual à IA</span>
+                } @else {
+                    <span class="etiqueta etiqueta--caneta"
+                        >Você ajustou ({{ nota.notaProfessor > nota.notaIa ? '+' : ''
+                        }}{{ nota.notaProfessor - nota.notaIa }})</span
+                    >
+                }
+            </div>
+
+            <p class="enem__descricao">{{ linha.competencia?.descricao }}</p>
+
+            <div class="enem__niveis" role="radiogroup" [attr.aria-label]="'Nota da competência ' + nota.competencia">
+                @for (nivel of niveis; track nivel) {
+                    <button
+                        class="enem__nivel"
+                        type="button"
+                        role="radio"
+                        [class.enem__nivel--ia]="nivel === nota.notaIa"
+                        [attr.aria-checked]="nivel === nota.notaProfessor"
+                        [attr.title]="nivel === nota.notaIa ? 'Sugestão da IA' : null"
+                        [disabled]="bloqueado() || ocupada()"
+                        (click)="escolher(nota, nivel)"
+                    >
+                        {{ nivel }}
+                    </button>
+                }
+            </div>
+
+            @if (nota.justificativa) {
+                <p class="enem__justificativa">
+                    <app-icone nome="lapis" />
+                    IA: {{ nota.justificativa }}
+                </p>
+            }
+        </li>
+    }
+</ol>
+
+@if (!bloqueado() && pendentes()) {
+    <button
+        class="botao botao--pequeno enem__aceitar"
+        type="button"
+        [disabled]="ocupada()"
+        (click)="aceitarSugestoes()"
+    >
+        {{ pendentes() === 1 ? 'Aceitar a sugestão restante' : 'Aceitar as ' + pendentes() + ' sugestões restantes' }}
+    </button>
+}

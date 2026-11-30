@@ -61,7 +61,10 @@
 
                 <li>
                     <a class="proposta" [routerLink]="['/propostas', proposta.id]">
-                        <span class="proposta__meta">{{ proposta.genero }} · {{ proposta.turmas.join(', ') }}</span>
+                        <span class="proposta__meta"
+                            >{{ proposta.genero }}{{ proposta.enem ? ' · ENEM' : '' }} ·
+                            {{ proposta.turmas.join(', ') }}</span
+                        >
                         <span class="proposta__tema">{{ proposta.tema }}</span>
 
                         <span class="proposta__rodape">

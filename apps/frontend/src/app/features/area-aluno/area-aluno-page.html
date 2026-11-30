@@ -36,6 +36,13 @@
                     <p class="area__texto">{{ atual.textoCorrigido }}</p>
                 </article>
 
+                @if (atual.notasEnem.length) {
+                    <section class="cartao" aria-labelledby="titulo-enem">
+                        <h2 class="cartao__titulo" id="titulo-enem">Sua nota nas competências do ENEM</h2>
+                        <app-quadro-enem [notas]="atual.notasEnem" />
+                    </section>
+                }
+
                 @if (atual.paraReescrita.length) {
                     <section class="cartao" aria-labelledby="titulo-ajustes">
                         <h2 class="cartao__titulo" id="titulo-ajustes">O que ajustar na reescrita</h2>

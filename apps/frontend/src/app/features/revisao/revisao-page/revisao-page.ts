@@ -14,6 +14,8 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { apontamentosDaDevolutiva, contarDecisoes } from '../../../core/redacoes/analise';
+import { notasPendentes, totalEnem } from '../../../core/redacoes/redacao.model';
+import { NotaValidada } from '../../../core/redacoes/redacoes.api';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../../core/ui/avisos.service';
 import { ConfirmacaoService } from '../../../core/ui/confirmacao.service';
@@ -22,12 +24,13 @@ import { ApontamentoItem, EventoDecisao } from '../apontamento-item/apontamento-
 import { Devolutiva } from '../devolutiva/devolutiva';
 import { TextoMarcado } from '../texto-marcado/texto-marcado';
 import { Esqueleto } from '../../../shared/esqueleto/esqueleto';
+import { NotasEnem } from '../notas-enem/notas-enem';
 
 type Visao = 'revisao' | 'aluno';
 
 @Component({
     selector: 'app-revisao-page',
-    imports: [RouterLink, DatePipe, Icone, TextoMarcado, ApontamentoItem, Devolutiva, Esqueleto],
+    imports: [RouterLink, DatePipe, Icone, TextoMarcado, ApontamentoItem, Devolutiva, Esqueleto, NotasEnem],
     templateUrl: './revisao-page.html',
     styleUrls: ['./revisao-page.scss', './mesa.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +61,13 @@ export class RevisaoPage {
         return redacao ? apontamentosDaDevolutiva(redacao).length : 0;
     });
     protected readonly ocupada = computed(() => this.redacoes.ocupada(this.id()));
+    protected readonly notasEnem = computed(() => this.redacao()?.notasEnem ?? []);
+    protected readonly notasFaltando = computed(() => {
+        const redacao = this.redacao();
+
+        return redacao ? notasPendentes(redacao) : 0;
+    });
+    protected readonly totalEnem = computed(() => totalEnem(this.notasEnem()));
 
     constructor() {
         // Ao abrir uma redação, começa pelo primeiro apontamento sem decisão.
@@ -142,6 +152,10 @@ export class RevisaoPage {
                     : 'A IA não encontrou desvios.',
             });
         }
+    }
+
+    protected async validarNotas(notas: NotaValidada[]): Promise<void> {
+        await this.tentar(() => this.redacoes.validarNotasEnem(this.id(), notas));
     }
 
     protected async salvarComentario(comentario: string): Promise<void> {

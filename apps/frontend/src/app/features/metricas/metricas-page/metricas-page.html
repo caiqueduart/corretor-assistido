@@ -155,6 +155,54 @@
         </div>
     </section>
 
+    @if (metricas.enem(); as enem) {
+        <section class="metricas__bloco" aria-labelledby="titulo-enem">
+            <h2 class="metricas__subtitulo" id="titulo-enem">Competências do ENEM: IA × professor</h2>
+            <p class="metricas__nota">
+                {{ enem.redacoes }} {{ enem.redacoes === 1 ? 'redação' : 'redações' }} com as cinco notas validadas.
+                Nota média: IA {{ enem.mediaTotalIa }} · professor {{ enem.mediaTotalProfessor }} (de 1000). O professor
+                manteve a nota da IA em {{ enem.concordancia }}% das competências.
+            </p>
+
+            <div class="metricas__rolagem">
+                <table class="metricas__tabela">
+                    <thead>
+                        <tr>
+                            <th scope="col">Competência</th>
+                            <th scope="col">Média IA × professor</th>
+                            <th scope="col" class="metricas__numero">Notas iguais</th>
+                            <th scope="col" class="metricas__numero">Diferença média</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (linha of enem.competencias; track linha.competencia) {
+                            <tr>
+                                <th scope="row">C{{ linha.competencia }} · {{ linha.titulo }}</th>
+                                <td>
+                                    <span class="comparada" aria-hidden="true">
+                                        <span
+                                            class="comparada__barra comparada__barra--ia"
+                                            [style.width.%]="linha.mediaIa / 2"
+                                        ></span>
+                                        <span
+                                            class="comparada__barra"
+                                            [style.width.%]="linha.mediaProfessor / 2"
+                                        ></span>
+                                    </span>
+                                    <span class="metricas__contagem"
+                                        >{{ linha.mediaIa }} × {{ linha.mediaProfessor }}</span
+                                    >
+                                </td>
+                                <td class="metricas__numero">{{ linha.concordancia }}%</td>
+                                <td class="metricas__numero">{{ linha.diferencaMedia }} pts</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
     <p class="metricas__nota">
         Valores calculados a partir das redações registradas no servidor, incluindo os textos de exemplo, se carregados.
         Perfil e código do aluno nunca são enviados à IA.

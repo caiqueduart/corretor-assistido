@@ -44,6 +44,38 @@ describe('MetricasService com a configuração do admin', () => {
         expect(metricas.devolutivas().total).toBe(total);
     });
 
+    it('compara as notas do ENEM da IA e do professor só com as cinco competências validadas', async () => {
+        const metricas = await montar(['Ortografia', 'Pontuação'], 15);
+        expect(metricas.enem()).toBeNull();
+
+        const api = TestBed.inject(RedacoesApi) as RedacoesMockApi;
+        const servico = TestBed.inject(RedacoesService);
+        const emRevisao = servico.redacoes().find((r) => r.status === 'em-revisao')!;
+        const notas = [1, 2, 3, 4, 5].map((competencia) => ({
+            competencia,
+            notaIa: 120,
+            justificativa: '',
+            notaProfessor: competencia === 5 ? 80 : 120,
+        }));
+        (api as unknown as { redacoes: unknown[] }).redacoes = servico
+            .redacoes()
+            .map((r) => (r.id === emRevisao.id ? { ...r, enem: true, notasEnem: notas } : r));
+        await servico.recarregar();
+
+        expect(metricas.enem()).toMatchObject({
+            redacoes: 1,
+            mediaTotalIa: 600,
+            mediaTotalProfessor: 560,
+            concordancia: 80,
+        });
+        expect(metricas.enem()?.competencias[4]).toMatchObject({
+            mediaIa: 120,
+            mediaProfessor: 80,
+            concordancia: 0,
+            diferencaMedia: 40,
+        });
+    });
+
     it('lista os critérios ativos e mantém os que já aparecem nas correções', async () => {
         const metricas = await montar(['Concordância'], 15);
         const criterios = metricas.porCriterio().map((l) => l.criterio);

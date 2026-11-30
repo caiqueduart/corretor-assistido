@@ -23,7 +23,7 @@
         <div class="formulario__grade">
             <div class="campo">
                 <label for="proposta-genero">Gênero textual</label>
-                <select id="proposta-genero" formControlName="genero">
+                <select id="proposta-genero" formControlName="genero" (change)="aoMudarGenero()">
                     @for (genero of generos(); track genero) {
                         <option [value]="genero">{{ genero }}</option>
                     }
@@ -81,6 +81,16 @@
                 placeholder="Orientações, textos motivadores ou critérios combinados com a turma."
             ></textarea>
         </div>
+
+        <label class="escolha">
+            <input type="checkbox" formControlName="enem" />
+            <span class="escolha__textos">
+                <span class="escolha__titulo">Avaliar pelas competências do ENEM</span>
+                <span class="escolha__dica">
+                    A IA sugere uma nota de 0 a 200 em cada uma das 5 competências, e você valida antes da devolutiva.
+                </span>
+            </span>
+        </label>
 
         @if (erro(); as mensagem) {
             <p class="aviso aviso--erro" role="alert">{{ mensagem }}</p>

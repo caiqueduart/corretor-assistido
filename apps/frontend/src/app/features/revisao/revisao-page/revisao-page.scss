@@ -54,6 +54,11 @@
         }
     }
 
+    &__resumo {
+        display: grid;
+        gap: 1.25rem;
+    }
+
     &__erro {
         background: var(--correcao-suave);
         color: var(--correcao);

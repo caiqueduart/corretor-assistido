@@ -183,6 +183,20 @@
                 <app-devolutiva [redacao]="atual" />
             }
 
+            @if (notasEnem().length) {
+                <app-notas-enem
+                    class="revisao__enem"
+                    [notas]="notasEnem()"
+                    [ocupada]="ocupada()"
+                    (validar)="validarNotas($event)"
+                />
+            } @else if (atual.enem) {
+                <p class="aviso revisao__enem">
+                    A proposta avalia as competências do ENEM, mas esta redação foi corrigida antes. Para receber as
+                    notas sugeridas, peça uma nova correção.
+                </p>
+            }
+
             <section class="recado">
                 <label class="recado__rotulo" for="campo-recado">Recado para o aluno</label>
                 <textarea
@@ -204,8 +218,11 @@
                     <p class="envio__texto">
                         Registrar a devolutiva de
                         <span class="envio__destaque">{{ atual.aluno }}</span>? Ela terá
-                        {{ validados() === 1 ? '1 correção' : validados() + ' correções' }} e o seu recado. Depois de
-                        registrada, ela não pode ser alterada.
+                        {{ validados() === 1 ? '1 correção' : validados() + ' correções'
+                        }}{{
+                            notasEnem().length ? ', a nota ' + totalEnem() + ' de 1000 nas competências do ENEM' : ''
+                        }}
+                        e o seu recado. Depois de registrada, ela não pode ser alterada.
                     </p>
 
                     <div class="envio__acoes">
@@ -223,6 +240,12 @@
                                 decisoes().pendentes === 1 ? '1 decisão' : decisoes().pendentes + ' decisões'
                             }}</span>
                             para registrar a devolutiva.
+                        } @else if (notasFaltando()) {
+                            Faltam
+                            <span class="envio__destaque">{{
+                                notasFaltando() === 1 ? '1 nota' : notasFaltando() + ' notas'
+                            }}</span>
+                            do ENEM para registrar a devolutiva.
                         } @else {
                             Tudo decidido. Registre a devolutiva para gerar o PDF do aluno.
                         }
@@ -231,7 +254,7 @@
                     <button
                         class="botao botao--primario"
                         type="button"
-                        [disabled]="decisoes().pendentes > 0"
+                        [disabled]="decisoes().pendentes > 0 || notasFaltando() > 0"
                         (click)="confirmandoEnvio.set(true)"
                     >
                         <app-icone nome="selo" />
@@ -278,6 +301,10 @@
                         }
                     </section>
                 </div>
+
+                @if (notasEnem().length) {
+                    <app-notas-enem class="revisao__enem" [notas]="notasEnem()" [bloqueado]="true" />
+                }
             </div>
 
             <!-- Conteúdo do PDF: aparece só na impressão. -->

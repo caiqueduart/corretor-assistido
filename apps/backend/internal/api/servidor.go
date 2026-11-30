@@ -105,6 +105,7 @@ func (s *Servidor) rotas() {
 	m.Handle("PATCH /api/textos/{id}/apontamentos/{aid}", s.com(professores, s.decidir))
 	m.Handle("POST /api/textos/{id}/decisoes", s.com(professores, s.decidirTodos))
 	m.Handle("PUT /api/textos/{id}/comentario", s.com(professores, s.comentar))
+	m.Handle("PUT /api/textos/{id}/notas-enem", s.com(professores, s.validarNotasEnem))
 	m.Handle("POST /api/textos/{id}/enviar", s.com(professores, s.enviar))
 	m.Handle("GET /api/textos/{id}/devolutiva", s.com(todos, s.devolutiva))
 

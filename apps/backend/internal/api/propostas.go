@@ -26,6 +26,8 @@ type entradaProposta struct {
 	// Prazo: "AAAA-MM-DD", "" ou null para remover. Ausente = não muda.
 	Prazo     json.RawMessage `json:"prazo"`
 	Encerrada *bool           `json:"encerrada"`
+	// Enem liga a avaliação pelas competências do ENEM. Ausente na criação = ligada só no dissertativo-argumentativo.
+	Enem *bool `json:"enem"`
 }
 
 // validarProposta limpa os campos presentes e devolve o primeiro erro de validação.
@@ -139,6 +141,10 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 	if in.Enunciado != nil {
 		p.Enunciado = *in.Enunciado
 	}
+	p.Enem = p.Genero == dominio.GeneroEnemPadrao
+	if in.Enem != nil {
+		p.Enem = *in.Enem
+	}
 	p, err := s.st.CriarProposta(r.Context(), p)
 	if err != nil {
 		s.falhaInterna(w, r, err)
@@ -162,7 +168,7 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
 		return
 	}
-	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada}
+	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada, Enem: in.Enem}
 	if in.Turmas != nil {
 		alt.Turmas = *in.Turmas
 	}
@@ -184,6 +190,9 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 	slices.Sort(mudou)
 	if in.Encerrada != nil {
 		mudou = append(mudou, "encerrada="+strconv.FormatBool(*in.Encerrada))
+	}
+	if in.Enem != nil {
+		mudou = append(mudou, "enem="+strconv.FormatBool(*in.Enem))
 	}
 	s.auditar(r, &u, "alterar_proposta", "proposta", id, strings.Join(mudou, " "))
 	escrever(w, http.StatusOK, p)

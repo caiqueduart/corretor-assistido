@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 import { CRITERIOS, Decisao, NovaRedacao, Redacao } from '../redacao.model';
-import { RedacoesApi } from '../redacoes.api';
+import { NotaValidada, RedacoesApi } from '../redacoes.api';
 import { corrigirSimulado } from './correcao-simulada';
 import { REDACOES_EXEMPLO } from './redacoes.exemplos';
 
@@ -120,6 +120,20 @@ export class RedacoesMockApi extends RedacoesApi {
         return this.salvar({ ...this.buscarEmRevisao(id), comentarioProfessor: comentario });
     }
 
+    async validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
+        await esperar(LATENCIA_MS);
+
+        const redacao = this.buscarEmRevisao(id);
+        const novas = new Map(notas.map((n) => [n.competencia, n.nota]));
+
+        return this.salvar({
+            ...redacao,
+            notasEnem: (redacao.notasEnem ?? []).map((n) =>
+                novas.has(n.competencia) ? { ...n, notaProfessor: novas.get(n.competencia) ?? null } : n,
+            ),
+        });
+    }
+
     async enviarDevolutiva(id: string): Promise<Redacao> {
         await esperar(LATENCIA_MS);
 
@@ -127,6 +141,10 @@ export class RedacoesMockApi extends RedacoesApi {
 
         if (redacao.apontamentos.some((apontamento) => !apontamento.decisao)) {
             throw new Error('Ainda há apontamentos sem decisão do professor.');
+        }
+
+        if (redacao.notasEnem?.some((n) => n.notaProfessor === null)) {
+            throw new Error('Valide as notas das competências do ENEM antes de registrar.');
         }
 
         return this.salvar({ ...redacao, status: 'devolvida', enviadaEm: new Date().toISOString() });

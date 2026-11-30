@@ -13,6 +13,8 @@ export interface Proposta {
     /** AAAA-MM-DD; informativo, não bloqueia importações. */
     readonly prazo: string | null;
     readonly encerrada: boolean;
+    /** Avalia as competências do ENEM nas redações. */
+    readonly enem: boolean;
     readonly criadoPor: string | null;
     readonly criadoEm: string;
 }
@@ -23,6 +25,7 @@ export interface DadosProposta {
     readonly enunciado: string;
     readonly turmas: readonly string[];
     readonly prazo: string | null;
+    readonly enem?: boolean;
 }
 
 interface PropostaApi {
@@ -33,9 +36,13 @@ interface PropostaApi {
     readonly turmas: string[];
     readonly prazo: string | null;
     readonly encerrada: boolean;
+    readonly enem?: boolean;
     readonly criado_por: string | null;
     readonly criado_em: string;
 }
+
+/** Gênero que liga a avaliação pelas competências do ENEM por padrão (como no back-end). */
+export const GENERO_ENEM = 'Dissertativo-argumentativo';
 
 /** Mesma lista do back-end (`dominio.GenerosTextuais`), usada até a primeira carga. */
 export const GENEROS_PADRAO: readonly string[] = [
@@ -56,6 +63,7 @@ function deApi(p: PropostaApi): Proposta {
         turmas: p.turmas,
         prazo: p.prazo,
         encerrada: p.encerrada,
+        enem: p.enem ?? false,
         criadoPor: p.criado_por,
         criadoEm: p.criado_em,
     };

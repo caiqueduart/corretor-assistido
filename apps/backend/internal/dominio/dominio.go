@@ -94,6 +94,8 @@ type Texto struct {
 	EnviadoEm           *time.Time    `json:"enviado_em"`
 	EnviadoPor          *string       `json:"enviado_por"`
 	Apontamentos        []Apontamento `json:"apontamentos,omitempty"`
+	Enem                bool          `json:"enem"` // a proposta avalia as competências do ENEM
+	NotasEnem           []NotaEnem    `json:"notas_enem,omitempty"`
 
 	// Calculados na leitura.
 	Palavras         int `json:"palavras"`
@@ -197,6 +199,7 @@ type Proposta struct {
 	Turmas       []string         `json:"turmas"`
 	Prazo        *string          `json:"prazo"` // AAAA-MM-DD, informativo
 	Encerrada    bool             `json:"encerrada"`
+	Enem         bool             `json:"enem"` // avalia as competências do ENEM
 	CriadoPor    *string          `json:"criado_por"`
 	CriadoEm     time.Time        `json:"criado_em"`
 	AtualizadoEm time.Time        `json:"atualizado_em"`

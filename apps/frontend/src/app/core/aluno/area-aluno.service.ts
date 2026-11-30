@@ -31,6 +31,8 @@ export interface DevolutivaAluno {
     readonly comentario: string;
     readonly textoCorrigido: string;
     readonly paraReescrita: readonly { criterio: string; trecho: string; correcao: string; explicacao: string }[];
+    /** Notas validadas pelo professor nas competências do ENEM; vazio fora do ENEM. */
+    readonly notasEnem: readonly { competencia: number; titulo: string; nota: number }[];
 }
 
 interface PainelApi {
@@ -115,6 +117,7 @@ export class AreaAlunoService {
                 comentario: string;
                 texto_corrigido: string;
                 para_reescrita: DevolutivaAluno['paraReescrita'];
+                notas_enem?: DevolutivaAluno['notasEnem'];
             }>('/api/aluno/devolutiva', { codigo: this.codigo(), texto_id: textoId }),
         );
 
@@ -123,6 +126,7 @@ export class AreaAlunoService {
             comentario: r.comentario,
             textoCorrigido: r.texto_corrigido,
             paraReescrita: r.para_reescrita,
+            notasEnem: r.notas_enem ?? [],
         };
     }
 

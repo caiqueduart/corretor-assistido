@@ -4,7 +4,7 @@ import { Observable, firstValueFrom } from 'rxjs';
 
 import { mensagemDeErro } from '../api/erro-api';
 import { Decisao, NovaRedacao, Redacao } from './redacao.model';
-import { RedacoesApi } from './redacoes.api';
+import { NotaValidada, RedacoesApi } from './redacoes.api';
 import { TextoApi, decisaoParaApi, deTextoApi } from './redacoes-http.mapeamento';
 
 interface RespostaImportacao {
@@ -105,6 +105,12 @@ export class RedacoesHttpApi extends RedacoesApi {
 
     async salvarComentario(id: string, comentario: string): Promise<Redacao> {
         await this.chamar(this.http.put(`${base(id)}/comentario`, { comentario }));
+
+        return this.obter(id);
+    }
+
+    async validarNotasEnem(id: string, notas: readonly NotaValidada[]): Promise<Redacao> {
+        await this.chamar(this.http.put(`${base(id)}/notas-enem`, { notas }));
 
         return this.obter(id);
     }

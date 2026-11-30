@@ -12,6 +12,23 @@
         <p class="devolutiva__recado">{{ atual.comentarioProfessor || 'Sem recado.' }}</p>
     </section>
 
+    @if (atual.notasEnem?.length) {
+        <section class="devolutiva__bloco">
+            <h3 class="devolutiva__subtitulo">Competências do ENEM</h3>
+            <app-quadro-enem [notas]="notasEnem()" />
+
+            @if (notasFaltando()) {
+                <p class="devolutiva__nota">
+                    {{
+                        notasFaltando() === 1
+                            ? '1 competência ainda sem nota'
+                            : notasFaltando() + ' competências ainda sem nota'
+                    }}.
+                </p>
+            }
+        </section>
+    }
+
     <section class="devolutiva__bloco">
         <h3 class="devolutiva__subtitulo">Para a reescrita</h3>
 
