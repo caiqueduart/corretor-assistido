@@ -19,6 +19,10 @@
         <p class="revisao__meta">
             {{ atual.turma }} · {{ atual.versao === 1 ? '1ª versão' : 'Reescrita (versão ' + atual.versao + ')' }}
 
+            <span class="etiqueta" [class.etiqueta--marca-texto]="!!avisoLinhas()">
+                {{ linhas() }} {{ linhas() === 1 ? 'linha' : 'linhas'
+                }}{{ atual.modalidade === 'enem' ? ' de 30' : '' }}
+            </span>
             <span class="etiqueta" [class.etiqueta--caneta]="atual.modalidade === 'enem'">
                 {{ atual.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}
             </span>
@@ -132,6 +136,7 @@
                             [conteudo]="atual.conteudo"
                             [apontamentos]="atual.apontamentos"
                             [selecionadoId]="selecionadoId()"
+                            [limite]="limiteLinhas()"
                             (selecionar)="selecionar($event, true)"
                         />
 
@@ -320,6 +325,7 @@
                             [conteudo]="atual.conteudo"
                             [apontamentos]="atual.apontamentos"
                             [selecionadoId]="selecionadoId()"
+                            [limite]="limiteLinhas()"
                             (selecionar)="selecionar($event, true)"
                         />
                     </article>
@@ -356,7 +362,7 @@
         @default {
             <div class="mesa">
                 <article class="mesa__folha" aria-label="Texto do aluno">
-                    <app-texto-marcado [conteudo]="atual.conteudo" [apontamentos]="[]" />
+                    <app-texto-marcado [conteudo]="atual.conteudo" [apontamentos]="[]" [limite]="limiteLinhas()" />
                 </article>
 
                 <section class="mesa__painel mesa__painel--espera">

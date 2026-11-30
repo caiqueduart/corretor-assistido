@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { AreaAlunoService } from '../../core/aluno/area-aluno.service';
-import { avisoLinhas, contarLinhas } from '../../core/redacoes/redacao.model';
+import { contarLinhas, descreverLinhas } from '../../core/redacoes/redacao.model';
 import { Icone } from '../../shared/icone/icone';
 
 const EXTENSOES = ['pdf', 'txt', 'docx'];
@@ -30,15 +30,17 @@ const EXTENSOES = ['pdf', 'txt', 'docx'];
                 [value]="texto()"
                 (input)="texto.set($any($event.target).value)"
             ></textarea>
-            @if (enem()) {
-                <p class="envio__linhas" [class.envio__linhas--alerta]="!!aviso()">
-                    @if (!texto().trim()) {
-                        O modelo ENEM pede de 20 a 30 linhas.
-                    } @else {
-                        {{ aviso() ?? 'Cerca de ' + linhas() + ' linhas: dentro do modelo ENEM (20 a 30).' }}
-                    }
-                </p>
-            }
+            <p class="envio__linhas" [class.envio__linhas--alerta]="contador().alerta" aria-live="polite">
+                @if (!texto().trim()) {
+                    {{
+                        enem()
+                            ? 'O modelo ENEM pede de 20 a 30 linhas.'
+                            : 'Escreva com parágrafos; o contador mostra as linhas.'
+                    }}
+                } @else {
+                    {{ contador().texto }}
+                }
+            </p>
         } @else {
             <label class="envio__arquivo">
                 <app-icone nome="importar" />
@@ -158,8 +160,8 @@ export class EnvioAluno {
     protected readonly arquivo = signal<File | null>(null);
     protected readonly enviando = signal(false);
     protected readonly erro = signal<string | null>(null);
-    protected readonly linhas = computed(() => contarLinhas(this.texto()));
-    protected readonly aviso = computed(() => (this.texto().trim() ? avisoLinhas(this.linhas()) : null));
+    /** Linhas na folha de redação, contadas enquanto o aluno escreve. */
+    protected readonly contador = computed(() => descreverLinhas(contarLinhas(this.texto()), this.enem()));
 
     protected escolher(evento: Event): void {
         const entrada = evento.target as HTMLInputElement;

@@ -221,13 +221,86 @@ export function notasPendentes(redacao: Redacao): number {
 /** A folha de redação do ENEM tem 30 linhas; abaixo de 20 o texto fica curto. */
 export const LINHAS_ENEM = { minimo: 20, maximo: 30 } as const;
 
-/** Estima as linhas na folha (como o back-end): cada parágrafo começa numa linha nova, ~70 caracteres por linha. */
+/** Caracteres de uma linha da folha de redação (média de uma linha manuscrita). */
+export const CARACTERES_POR_LINHA = 70;
+
+export interface LinhaTexto {
+    /** Posições no texto (índices de string): [inicio, fim). */
+    readonly inicio: number;
+    readonly fim: number;
+}
+
+/**
+ * Quebra o texto nas linhas da folha de redação, como o back-end (`dominio.QuebrarLinhas`):
+ * cada parágrafo começa numa linha nova, e as palavras vão para a linha seguinte quando
+ * passam de 70 caracteres.
+ */
+export function quebrarLinhas(texto: string): LinhaTexto[] {
+    const linhas: LinhaTexto[] = [];
+    let base = 0;
+
+    for (const paragrafo of texto.split('\n')) {
+        let inicio = -1;
+        let fim = 0;
+        let tamanho = 0;
+
+        for (const palavra of paragrafo.matchAll(/\S+/g)) {
+            const ini = base + palavra.index;
+            const n = [...palavra[0]].length;
+
+            if (inicio >= 0 && tamanho + 1 + n > CARACTERES_POR_LINHA) {
+                linhas.push({ inicio, fim });
+                inicio = -1;
+            }
+
+            if (inicio < 0) {
+                inicio = ini;
+                tamanho = n;
+            } else {
+                tamanho += 1 + n;
+            }
+
+            fim = ini + palavra[0].length;
+        }
+
+        if (inicio >= 0) {
+            linhas.push({ inicio, fim });
+        }
+
+        base += paragrafo.length + 1;
+    }
+
+    return linhas;
+}
+
+/** Linhas que o texto ocupa na folha de redação. */
 export function contarLinhas(texto: string): number {
-    return texto
-        .split('\n')
-        .map((p) => [...p.trim()].length)
-        .filter((n) => n > 0)
-        .reduce((total, n) => total + Math.ceil(n / 70), 0);
+    return quebrarLinhas(texto).length;
+}
+
+/** Contador de linhas para quem escreve ou importa: "22 de 30 linhas", com alerta fora de 20 a 30 no ENEM. */
+export function descreverLinhas(linhas: number, enem: boolean): { readonly texto: string; readonly alerta: boolean } {
+    const plural = linhas === 1 ? 'linha' : 'linhas';
+
+    if (!enem) {
+        return { texto: `${linhas} ${plural} na folha de redação.`, alerta: false };
+    }
+
+    if (linhas > LINHAS_ENEM.maximo) {
+        return {
+            texto: `${linhas} linhas: passa ${linhas - LINHAS_ENEM.maximo} da folha do ENEM (${LINHAS_ENEM.maximo}); o que passar não é considerado.`,
+            alerta: true,
+        };
+    }
+
+    if (linhas < LINHAS_ENEM.minimo) {
+        return {
+            texto: `${linhas} de ${LINHAS_ENEM.maximo} ${plural}: o modelo ENEM pede no mínimo ${LINHAS_ENEM.minimo}.`,
+            alerta: true,
+        };
+    }
+
+    return { texto: `${linhas} de ${LINHAS_ENEM.maximo} linhas: dentro do modelo ENEM.`, alerta: false };
 }
 
 /** Aviso do limite de linhas do ENEM, ou null quando está dentro. */

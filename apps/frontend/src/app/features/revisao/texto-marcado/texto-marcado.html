@@ -1,40 +1,64 @@
 <!-- O host usa white-space: pre-wrap; todo texto fica dentro de elementos para não herdar a indentação do template. -->
-@for (trecho of trechos(); track $index) {
-    @if (trecho.tipo === 'texto') {
-        <span>{{ trecho.texto }}</span>
-    } @else {
-        @let apontamento = trecho.apontamento;
-
-        @if (somenteValidados()) {
-            @if (apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada') {
-                <span class="marca marca--validada">
-                    <del class="marca__original">{{ apontamento.trecho }}</del>
-                    <ins class="marca__nova">{{ textoFinal(apontamento) }}</ins>
-                </span>
-            } @else {
-                <span>{{ apontamento.trecho }}</span>
+@if (numerado()) {
+    <ol class="folha" aria-label="Texto com as linhas numeradas">
+        @for (linha of linhas(); track linha.numero) {
+            @if (limite() && linha.numero === limite()! + 1) {
+                <li class="folha__limite" aria-hidden="true">
+                    <span>Fim da folha: a partir daqui, o texto não é considerado no ENEM</span>
+                </li>
             }
-        } @else {
-            <button
-                class="marca"
-                type="button"
-                [class.marca--pendente]="!apontamento.decisao"
-                [class.marca--validada]="apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada'"
-                [class.marca--recusada]="apontamento.decisao === 'recusada'"
-                [class.marca--selecionada]="apontamento.id === selecionadoId()"
-                [attr.aria-label]="rotulo(apontamento, trecho.indice)"
-                [attr.aria-pressed]="apontamento.id === selecionadoId()"
-                (click)="selecionar.emit(apontamento.id)"
-            >
-                @if (apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada') {
-                    <del class="marca__original">{{ apontamento.trecho }}</del>
-                    <ins class="marca__nova">{{ textoFinal(apontamento) }}</ins>
-                } @else {
-                    <span class="marca__original">{{ apontamento.trecho }}</span>
-                }
+            <li class="folha__linha" [class.folha__linha--fora]="limite() && linha.numero > limite()!">
+                <span class="folha__numero" aria-hidden="true">{{ linha.numero }}</span>
+                <span class="folha__texto"
+                    ><ng-container
+                        [ngTemplateOutlet]="desenhar"
+                        [ngTemplateOutletContext]="{ $implicit: linha.trechos }"
+                /></span>
+            </li>
+        }
+    </ol>
+} @else {
+    <ng-container [ngTemplateOutlet]="desenhar" [ngTemplateOutletContext]="{ $implicit: trechos() }" />
+}
 
-                <sup class="marca__numero" aria-hidden="true">{{ trecho.indice + 1 }}</sup>
-            </button>
+<ng-template #desenhar let-lista>
+    @for (trecho of $any(lista); track $index) {
+        @if (trecho.tipo === 'texto') {
+            <span>{{ trecho.texto }}</span>
+        } @else {
+            @let apontamento = trecho.apontamento;
+
+            @if (somenteValidados()) {
+                @if (apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada') {
+                    <span class="marca marca--validada">
+                        <del class="marca__original">{{ apontamento.trecho }}</del>
+                        <ins class="marca__nova">{{ textoFinal(apontamento) }}</ins>
+                    </span>
+                } @else {
+                    <span>{{ apontamento.trecho }}</span>
+                }
+            } @else {
+                <button
+                    class="marca"
+                    type="button"
+                    [class.marca--pendente]="!apontamento.decisao"
+                    [class.marca--validada]="apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada'"
+                    [class.marca--recusada]="apontamento.decisao === 'recusada'"
+                    [class.marca--selecionada]="apontamento.id === selecionadoId()"
+                    [attr.aria-label]="rotulo(apontamento, trecho.indice)"
+                    [attr.aria-pressed]="apontamento.id === selecionadoId()"
+                    (click)="selecionar.emit(apontamento.id)"
+                >
+                    @if (apontamento.decisao === 'aceita' || apontamento.decisao === 'ajustada') {
+                        <del class="marca__original">{{ apontamento.trecho }}</del>
+                        <ins class="marca__nova">{{ textoFinal(apontamento) }}</ins>
+                    } @else {
+                        <span class="marca__original">{{ apontamento.trecho }}</span>
+                    }
+
+                    <sup class="marca__numero" aria-hidden="true">{{ trecho.indice + 1 }}</sup>
+                </button>
+            }
         }
     }
-}
+</ng-template>

@@ -14,7 +14,14 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { apontamentosDaDevolutiva, contarDecisoes } from '../../../core/redacoes/analise';
-import { avisoLinhas, formatarNota, notasPendentes, totalNotas } from '../../../core/redacoes/redacao.model';
+import {
+    avisoLinhas,
+    contarLinhas,
+    formatarNota,
+    LINHAS_ENEM,
+    notasPendentes,
+    totalNotas,
+} from '../../../core/redacoes/redacao.model';
 import { NotaValidada } from '../../../core/redacoes/redacoes.api';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../../core/ui/avisos.service';
@@ -68,12 +75,16 @@ export class RevisaoPage {
         return redacao ? notasPendentes(redacao) : 0;
     });
     protected readonly total = computed(() => totalNotas(this.notas()));
+    /** Linhas que o texto ocupa na folha de redação (as mesmas numeradas no texto). */
+    protected readonly linhas = computed(() => contarLinhas(this.redacao()?.conteudo ?? ''));
+    /** No modelo ENEM, a folha termina na linha 30. */
+    protected readonly limiteLinhas = computed(() =>
+        this.redacao()?.modalidade === 'enem' ? LINHAS_ENEM.maximo : null,
+    );
     /** No modelo ENEM, avisa quando o texto foge de 20 a 30 linhas (sem bloquear). */
-    protected readonly avisoLinhas = computed(() => {
-        const redacao = this.redacao();
-
-        return redacao?.modalidade === 'enem' ? avisoLinhas(redacao.linhas ?? 0) : null;
-    });
+    protected readonly avisoLinhas = computed(() =>
+        this.redacao()?.modalidade === 'enem' ? avisoLinhas(this.linhas()) : null,
+    );
     protected readonly formatarNota = formatarNota;
 
     constructor() {

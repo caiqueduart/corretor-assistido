@@ -3,7 +3,12 @@
 <article class="devolutiva__folha">
     <h3 class="devolutiva__titulo">{{ atual.titulo }}</h3>
 
-    <app-texto-marcado [conteudo]="atual.conteudo" [apontamentos]="atual.apontamentos" [somenteValidados]="true" />
+    <app-texto-marcado
+        [conteudo]="atual.conteudo"
+        [apontamentos]="atual.apontamentos"
+        [somenteValidados]="true"
+        [limite]="atual.modalidade === 'enem' ? 30 : null"
+    />
 </article>
 
 <aside class="devolutiva__lateral">

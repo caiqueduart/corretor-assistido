@@ -11,7 +11,7 @@ import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagi
 import { Icone } from '../../../shared/icone/icone';
 import { AvisosService } from '../../../core/ui/avisos.service';
 import { DICA_MATRICULA, normalizarMatricula, validarMatricula } from '../../../core/alunos/matricula';
-import { avisoLinhas, contarLinhas } from '../../../core/redacoes/redacao.model';
+import { contarLinhas, descreverLinhas } from '../../../core/redacoes/redacao.model';
 import { ChamadaService } from '../../../core/alunos/chamada.service';
 
 const EXTENSOES_ACEITAS = ['pdf', 'txt', 'docx'];
@@ -62,11 +62,11 @@ export class ImportarPage implements OnInit {
 
     private readonly valores = toSignal(this.formulario.valueChanges, { initialValue: this.formulario.getRawValue() });
 
-    /** Proposta no modelo ENEM: avisa quando o texto colado foge de 20 a 30 linhas (sem bloquear). */
-    protected readonly avisoLinhas = computed(() => {
+    /** Linhas do texto colado; no modelo ENEM, alerta fora de 20 a 30 (sem bloquear). */
+    protected readonly contadorLinhas = computed(() => {
         const texto = this.valores().textoColado?.trim();
 
-        return texto && this.escolhida()?.modalidade === 'enem' ? avisoLinhas(contarLinhas(texto)) : null;
+        return texto ? descreverLinhas(contarLinhas(texto), this.escolhida()?.modalidade === 'enem') : null;
     });
 
     protected readonly temTexto = computed(() => !!this.arquivo() || !!this.valores().textoColado?.trim());

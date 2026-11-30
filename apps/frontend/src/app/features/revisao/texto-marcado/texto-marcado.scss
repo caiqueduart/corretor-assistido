@@ -91,3 +91,50 @@ span.marca {
         background: transparent;
     }
 }
+
+/* Folha de redação: uma linha por item, numerada, com pauta. */
+.folha {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    white-space: normal;
+
+    &__linha {
+        display: grid;
+        grid-template-columns: 2.25rem minmax(0, 1fr);
+        align-items: baseline;
+        border-bottom: 1px solid var(--border);
+    }
+
+    &__numero {
+        padding-right: 0.75rem;
+        font-family: var(--fonte-ui);
+        font-size: pxToRem(11px);
+        font-variant-numeric: tabular-nums;
+        color: var(--text-subtle);
+        text-align: right;
+        user-select: none;
+    }
+
+    &__texto {
+        white-space: pre-wrap;
+    }
+
+    &__linha--fora {
+        background: var(--warning-soft);
+
+        .folha__numero {
+            color: var(--warning);
+            font-weight: var(--weight-semibold);
+        }
+    }
+
+    &__limite {
+        padding: 0.25rem 0 0.25rem 2.25rem;
+        border-bottom: 2px solid var(--warning);
+        font-family: var(--fonte-ui);
+        font-size: pxToRem(12px);
+        line-height: 1.4;
+        color: var(--warning);
+    }
+}
