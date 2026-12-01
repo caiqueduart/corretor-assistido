@@ -18,6 +18,7 @@ import (
 	"corretor-textual/internal/config"
 	"corretor-textual/internal/corretor"
 	"corretor-textual/internal/dominio"
+	"corretor-textual/internal/observabilidade"
 	"corretor-textual/internal/store"
 )
 
@@ -35,6 +36,7 @@ type Servidor struct {
 	// limitadorAluno limita códigos de acesso errados por IP nas rotas públicas do aluno.
 	limitadorAluno *auth.Limitador
 	mux            *http.ServeMux
+	obs            *observabilidade.Metricas
 }
 
 // Novo monta o servidor. ia pode ser nil (só a correção simulada fica disponível).
@@ -47,6 +49,7 @@ func Novo(st *store.Store, cfg config.Config, log *slog.Logger, ia corretor.Moto
 		limitadorAluno: auth.NovoLimitador(10, 15*time.Minute),
 		mux:            http.NewServeMux(),
 	}
+	s.obs = observabilidade.Nova(func() float64 { return float64(len(s.fila)) }, cfg.CorrecaoConcorrencia)
 	s.rotas()
 	return s
 }
@@ -77,6 +80,8 @@ var (
 func (s *Servidor) rotas() {
 	m := s.mux
 	m.HandleFunc("GET /healthz", s.saude)
+	// Lido pelo Prometheus pela rede interna do Docker. O proxy público (Caddy) bloqueia esta rota.
+	m.Handle("GET /metrics", s.obs.Handler())
 
 	m.HandleFunc("GET /docs", s.docsRedirecionar)
 	m.HandleFunc("GET /docs/{$}", s.docsPagina)
@@ -260,8 +265,12 @@ func (s *Servidor) registrar(next http.Handler) http.Handler {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		q := &quem{}
-		next.ServeHTTP(g, r.WithContext(context.WithValue(r.Context(), chaveQuem{}, q)))
-		attrs := []any{"metodo", r.Method, "rota", r.URL.Path, "status", g.status, "duracao_ms", time.Since(inicio).Milliseconds()}
+		r2 := r.WithContext(context.WithValue(r.Context(), chaveQuem{}, q))
+		next.ServeHTTP(g, r2)
+		dur := time.Since(inicio)
+		// r2.Pattern é preenchido pelo ServeMux com a rota (ex.: "GET /api/textos/{id}").
+		s.obs.Requisicao(r.Method, r2.Pattern, g.status, dur)
+		attrs := []any{"metodo", r.Method, "rota", r.URL.Path, "status", g.status, "duracao_ms", dur.Milliseconds()}
 		if q.id != "" {
 			attrs = append(attrs, "usuario", q.id)
 		}

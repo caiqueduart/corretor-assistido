@@ -43,6 +43,8 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `STATIC_DIR`                               | vazio                                           | Pasta da interface, servida em `/`              |
 | `SEED_EXEMPLOS`                            | `false`                                         | Carrega os textos de demonstração               |
 
+Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, latência e saturação da fila de correção; ver `internal/observabilidade` e `deploy/README.md`). Em produção, o proxy bloqueia essa rota para quem vem de fora.
+
 ## Perfis
 
 | Perfil | Pode |

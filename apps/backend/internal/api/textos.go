@@ -464,6 +464,7 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg domini
 		res, err := corretor.Executar(ctx, m, t.Conteudo, criterios)
 		dur := time.Since(inicio).Round(time.Millisecond)
 		if err != nil {
+			s.obs.Correcao(m.Nome(), false, time.Since(inicio))
 			s.log.Warn("correção falhou", "texto", t.ID, "motor", m.Nome(), "duracao", dur.String(), "erro", err)
 			falhar(corretor.MensagemProfessor(err))
 			return
@@ -474,10 +475,12 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg domini
 		}
 		notas, err := corretor.Avaliar(ctx, m, pedido, cfg.PesosConvencionais)
 		if err != nil {
+			s.obs.Correcao(m.Nome(), false, time.Since(inicio))
 			s.log.Warn("avaliação falhou", "texto", t.ID, "motor", m.Nome(), "modalidade", t.Modalidade, "erro", err)
 			falhar(corretor.MensagemProfessor(err))
 			return
 		}
+		s.obs.Correcao(m.Nome(), true, time.Since(inicio))
 		dur = time.Since(inicio).Round(time.Millisecond)
 		ctxS, cancelS := bg()
 		defer cancelS()

@@ -139,14 +139,14 @@ func (a Apontamento) Validado() bool {
 }
 
 type Configuracao struct {
-	Criterios     []string  `json:"criterios"`
-	Grupos        []string  `json:"grupos"`
-	LimiarVies    int       `json:"limiar_vies"`
+	Criterios  []string `json:"criterios"`
+	Grupos     []string `json:"grupos"`
+	LimiarVies int      `json:"limiar_vies"`
 	// ModalidadePadrao das propostas novas; PesosConvencionais liga (peso 1 a 3) ou desliga (0) cada critério.
 	ModalidadePadrao   string         `json:"modalidade_padrao"`
 	PesosConvencionais map[string]int `json:"pesos_convencionais"`
-	AtualizadoEm  time.Time `json:"atualizado_em"`
-	AtualizadoPor *string   `json:"atualizado_por"`
+	AtualizadoEm       time.Time      `json:"atualizado_em"`
+	AtualizadoPor      *string        `json:"atualizado_por"`
 }
 
 // Criterio disponível para a correção.
@@ -168,9 +168,9 @@ var CriteriosDisponiveis = []Criterio{
 // ConfiguracaoPadrao segue a especificação: ortografia e pontuação.
 func ConfiguracaoPadrao() Configuracao {
 	return Configuracao{
-		Criterios:  []string{"Ortografia", "Pontuação"},
-		Grupos:     []string{GrupoNaoInformado, "Urbano", "Rural", "Migrante de outra região", "Bilíngue / outra língua materna"},
-		LimiarVies: 15,
+		Criterios:          []string{"Ortografia", "Pontuação"},
+		Grupos:             []string{GrupoNaoInformado, "Urbano", "Rural", "Migrante de outra região", "Bilíngue / outra língua materna"},
+		LimiarVies:         15,
 		ModalidadePadrao:   ModalidadeEnem,
 		PesosConvencionais: PesosPadrao(),
 	}
