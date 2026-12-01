@@ -1,0 +1,118 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Corretor Assistido (POC 1.3) - um servidor EC2 com Docker que roda a interface,
+  a API, o Prometheus e o Grafana, com IP fixo e alerta de custo.
+  Apagar a stack remove tudo o que ela criou (e para a cobranca).
+
+Parameters:
+  ChaveSSH:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Par de chaves criado antes no console (EC2 > Pares de chaves). Usado pela pipeline para o deploy.
+  TipoInstancia:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.micro, t3.small, t3.medium]
+    Description: t3.small (2 GB) e o recomendado. t3.micro (1 GB) e mais barato, mas fica no limite com o Grafana.
+  DiscoGB:
+    Type: Number
+    Default: 20
+    MinValue: 10
+    MaxValue: 50
+    Description: Tamanho do disco (gp3).
+  OrigemSSH:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: >-
+      Quem pode abrir SSH (porta 22). Precisa ficar aberto para os runners do GitHub Actions
+      fazerem o deploy; o acesso e so por chave, nunca por senha.
+  EmailAlertaCusto:
+    Type: String
+    Description: E-mail que recebe o alerta quando o gasto do mes passar do limite.
+  LimiteMensalUSD:
+    Type: Number
+    Default: 25
+    Description: Limite mensal (USD) do alerta de custo.
+  ImagemUbuntu:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Description: Ubuntu 24.04 LTS mais recente (nao precisa mudar).
+
+Resources:
+  GrupoSeguranca:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Corretor Assistido - HTTP, HTTPS e SSH
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+        - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref OrigemSSH, Description: SSH (deploy) }
+      Tags: [{ Key: Name, Value: corretor-assistido }]
+
+  Servidor:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImagemUbuntu
+      InstanceType: !Ref TipoInstancia
+      KeyName: !Ref ChaveSSH
+      SecurityGroupIds: [!GetAtt GrupoSeguranca.GroupId]
+      MetadataOptions: { HttpTokens: required }
+      CreditSpecification: { CPUCredits: standard }
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeSize: !Ref DiscoGB, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: corretor-assistido }]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          # Preparo do servidor: Docker + Compose, 2 GB de swap e a pasta do deploy.
+          set -euxo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ca-certificates curl
+          curl -fsSL https://get.docker.com | sh
+          usermod -aG docker ubuntu
+          systemctl enable --now docker
+          if [ ! -f /swapfile ]; then
+            fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+            echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          fi
+          # Logs do Docker com tamanho limitado, para nao encher o disco.
+          echo '{"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}' > /etc/docker/daemon.json
+          systemctl restart docker
+          mkdir -p /opt/corretor && chown ubuntu:ubuntu /opt/corretor
+          touch /var/local/corretor-pronto
+
+  IPFixo:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Servidor
+      Tags: [{ Key: Name, Value: corretor-assistido }]
+
+  AlertaCusto:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: corretor-assistido-mensal
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref LimiteMensalUSD, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref EmailAlertaCusto }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref EmailAlertaCusto }]
+
+Outputs:
+  IP:
+    Description: IP publico fixo. Use na variavel EC2_HOST do GitHub.
+    Value: !Ref IPFixo
+  Dominio:
+    Description: Endereco com HTTPS automatico (sslip.io). Use na variavel DOMINIO do GitHub.
+    Value: !Sub '${IPFixo}.sslip.io'
+  Sistema:
+    Value: !Sub 'https://${IPFixo}.sslip.io'
+  Grafana:
+    Value: !Sub 'https://${IPFixo}.sslip.io/grafana/'
+  SSH:
+    Value: !Sub 'ssh -i sua-chave.pem ubuntu@${IPFixo}'

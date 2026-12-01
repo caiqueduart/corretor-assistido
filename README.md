@@ -9,7 +9,9 @@ corretor-assistido/
 ├── apps/
 │   ├── frontend/   # App Angular
 │   └── backend/    # API em Go (SQLite), ver apps/backend/README.md
+├── deploy/         # Produção na AWS: compose, Caddy, Prometheus, Grafana e CloudFormation
 ├── docs/           # POC e requisitos
+├── .github/        # Pipeline de CI/CD (GitHub Actions)
 ├── package.json    # Raiz do monorepo (npm workspaces)
 └── README.md
 ```
@@ -54,6 +56,10 @@ SEED_EXEMPLOS=true go run ./cmd/server
 O front-end sobe em http://localhost:4200 e encaminha `/api` para `http://localhost:8080` (`apps/frontend/proxy.conf.json`), sem precisar de CORS. Entre com o e-mail e a senha do administrador definidos no `.env` e cadastre um professor em Administração › Usuários: é com ele que se corrige. Sem `ADMIN_SENHA`, a senha gerada aparece uma única vez no log do back-end.
 
 > **Windows com espaço no nome do usuário:** o gcc do MinGW falha ao linkar (`cannot find C:/Users/Nome`). Instale o toolchain num caminho sem espaços, ou use o Docker.
+
+## Implantação (AWS) e CI/CD
+
+O sistema roda numa EC2 da AWS com Docker Compose (interface + API + Prometheus + Grafana), e a pipeline `.github/workflows/ci-cd.yml` testa todo commit e publica sozinha cada commit da `main` que passa nos testes. O passo a passo, os custos, como desligar e a justificativa da pipeline e das métricas (Golden Signals) estão em [deploy/README.md](deploy/README.md).
 
 ## Scripts da raiz
 

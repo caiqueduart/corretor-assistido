@@ -1,0 +1,199 @@
+# Pipeline de CI/CD do Corretor Assistido.
+#
+# Método: Implantação Contínua (Continuous Deployment).
+#   - Todo commit (qualquer branch) e todo Pull Request roda a Integração Contínua:
+#     análise estática + testes do back-end e do front-end e o build das imagens.
+#   - Todo commit que chega na main e passa em tudo é publicado sozinho na AWS,
+#     sem aprovação manual. Se algum teste falha, nada é publicado.
+#
+# Ordem: testes (rápidos e baratos) -> imagens Docker (só se os testes passaram)
+#        -> deploy na EC2 -> teste de fumaça no endereço público.
+name: CI/CD
+
+on:
+    push:
+        branches: ['**']
+        tags: ['v*']
+    pull_request:
+        branches: [main]
+    workflow_dispatch:
+
+concurrency:
+    group: ci-cd-${{ github.ref }}
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+    contents: read
+
+jobs:
+    backend:
+        name: Back-end (Go) - vet e testes
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: apps/backend
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-go@v5
+              with:
+                  go-version-file: apps/backend/go.mod
+                  cache-dependency-path: apps/backend/go.sum
+            - name: Formatação (gofmt)
+              run: |
+                  arquivos=$(gofmt -l .)
+                  if [ -n "$arquivos" ]; then echo "Arquivos fora do gofmt:"; echo "$arquivos"; exit 1; fi
+            - name: Análise estática (go vet)
+              run: go vet ./...
+            - name: Testes com detector de corrida e cobertura
+              run: go test -race -coverprofile=cobertura.out ./...
+            - name: Resumo da cobertura
+              run: go tool cover -func=cobertura.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: cobertura-backend
+                  path: apps/backend/cobertura.out
+
+    frontend:
+        name: Front-end (Angular) - testes e build
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+            - name: Instalar dependências
+              run: npm ci --no-audit --no-fund
+            - name: Testes unitários (Vitest)
+              run: npm run test --workspace frontend -- --watch=false
+            - name: Build de produção
+              run: npm run build --workspace frontend
+
+    imagens:
+        name: Imagens Docker (GHCR)
+        needs: [backend, frontend]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        outputs:
+            backend: ${{ steps.nomes.outputs.backend }}
+            web: ${{ steps.nomes.outputs.web }}
+        steps:
+            - uses: actions/checkout@v4
+            - name: Nomes das imagens
+              id: nomes
+              run: |
+                  dono=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+                  echo "backend=ghcr.io/$dono/corretor-assistido-backend:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+                  echo "web=ghcr.io/$dono/corretor-assistido-web:${{ github.sha }}" >> "$GITHUB_OUTPUT"
+                  echo "base=ghcr.io/$dono/corretor-assistido" >> "$GITHUB_OUTPUT"
+            - uses: docker/setup-buildx-action@v3
+            # Em PRs e outras branches as imagens só são construídas (valida os Dockerfiles).
+            # Na main e nas tags de versão elas também são publicadas.
+            - name: Login no GitHub Container Registry
+              if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+              uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - name: Tags
+              id: tags
+              run: |
+                  b="${{ steps.nomes.outputs.base }}"
+                  if [[ "$GITHUB_REF" == refs/tags/v* ]]; then extra="${GITHUB_REF_NAME#v}"; else extra=latest; fi
+                  echo "backend=$b-backend:${{ github.sha }},$b-backend:$extra" >> "$GITHUB_OUTPUT"
+                  echo "web=$b-web:${{ github.sha }},$b-web:$extra" >> "$GITHUB_OUTPUT"
+                  publicar=false
+                  if [[ "${{ github.event_name }}" != pull_request && ( "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/tags/v* ) ]]; then publicar=true; fi
+                  echo "publicar=$publicar" >> "$GITHUB_OUTPUT"
+            - name: Back-end (Go + SQLite, distroless)
+              uses: docker/build-push-action@v6
+              with:
+                  context: apps/backend
+                  push: ${{ steps.tags.outputs.publicar == 'true' }}
+                  tags: ${{ steps.tags.outputs.backend }}
+                  labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+                  cache-from: type=gha,scope=backend
+                  cache-to: type=gha,mode=max,scope=backend
+            - name: Web (Angular + Caddy)
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: apps/frontend/Dockerfile
+                  push: ${{ steps.tags.outputs.publicar == 'true' }}
+                  tags: ${{ steps.tags.outputs.web }}
+                  labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+                  cache-from: type=gha,scope=web
+                  cache-to: type=gha,mode=max,scope=web
+
+    deploy:
+        name: Deploy na AWS (EC2)
+        needs: imagens
+        # Só a main vai para produção. Enquanto a variável EC2_HOST não existir
+        # (antes de criar o servidor), este job é pulado e o resto da pipeline segue.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.EC2_HOST != ''
+        runs-on: ubuntu-latest
+        environment:
+            name: producao
+            url: ${{ steps.url.outputs.url }}
+        permissions:
+            contents: read
+            packages: read
+        env:
+            HOST: ${{ vars.EC2_HOST }}
+            USUARIO: ${{ vars.EC2_USUARIO || 'ubuntu' }}
+        steps:
+            - uses: actions/checkout@v4
+            - name: Chave SSH
+              run: |
+                  install -m 700 -d ~/.ssh
+                  echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/chave-ec2
+                  chmod 600 ~/.ssh/chave-ec2
+                  printf 'Host *\n  IdentityFile ~/.ssh/chave-ec2\n  ServerAliveInterval 30\n' > ~/.ssh/config
+                  ssh-keyscan -T 15 -H "$HOST" >> ~/.ssh/known_hosts
+            - name: Gerar o .env de produção a partir dos Secrets
+              env:
+                  DOMINIO: ${{ vars.DOMINIO }}
+                  ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL || 'admin@escola.exemplo' }}
+                  ADMIN_SENHA: ${{ secrets.ADMIN_SENHA }}
+                  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+                  GRAFANA_SENHA: ${{ secrets.GRAFANA_SENHA }}
+                  GRAFANA_ANONIMO: ${{ vars.GRAFANA_ANONIMO || 'false' }}
+                  SEED_EXEMPLOS: ${{ vars.SEED_EXEMPLOS || 'true' }}
+              run: |
+                  test -n "$ADMIN_SENHA" || { echo "::error::Crie o secret ADMIN_SENHA"; exit 1; }
+                  test -n "$GRAFANA_SENHA" || { echo "::error::Crie o secret GRAFANA_SENHA"; exit 1; }
+                  umask 077
+                  {
+                    echo "DOMINIO=$DOMINIO"
+                    echo "IMAGEM_BACKEND=${{ needs.imagens.outputs.backend }}"
+                    echo "IMAGEM_WEB=${{ needs.imagens.outputs.web }}"
+                    echo "ADMIN_EMAIL=$ADMIN_EMAIL"
+                    echo "ADMIN_SENHA=$ADMIN_SENHA"
+                    echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
+                    echo "SEED_EXEMPLOS=$SEED_EXEMPLOS"
+                    echo "GRAFANA_SENHA=$GRAFANA_SENHA"
+                    echo "GRAFANA_ANONIMO=$GRAFANA_ANONIMO"
+                  } > deploy/.env
+            - name: Copiar a configuração para o servidor
+              run: |
+                  ssh "$USUARIO@$HOST" 'mkdir -p /opt/corretor'
+                  scp -r deploy/docker-compose.yml deploy/Caddyfile deploy/.env deploy/prometheus deploy/grafana "$USUARIO@$HOST:/opt/corretor/"
+            - name: Atualizar os contêineres
+              run: |
+                  echo "${{ secrets.GITHUB_TOKEN }}" | ssh "$USUARIO@$HOST" 'docker login ghcr.io -u "${{ github.actor }}" --password-stdin'
+                  ssh "$USUARIO@$HOST" 'cd /opt/corretor && docker compose pull --quiet && docker compose up -d --remove-orphans && docker image prune -af --filter "until=72h" >/dev/null; docker logout ghcr.io; docker compose ps'
+            - name: Teste de fumaça (/healthz)
+              id: url
+              run: |
+                  if [ -n "${{ vars.DOMINIO }}" ]; then url="https://${{ vars.DOMINIO }}"; else url="http://$HOST"; fi
+                  echo "url=$url" >> "$GITHUB_OUTPUT"
+                  for i in $(seq 1 30); do
+                    if curl -fsS --max-time 5 "$url/healthz"; then echo; echo "No ar: $url" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+                    sleep 5
+                  done
+                  echo "::error::A aplicação não respondeu em $url/healthz"
+                  ssh "$USUARIO@$HOST" 'cd /opt/corretor && docker compose logs --tail 50'
+                  exit 1

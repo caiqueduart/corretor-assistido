@@ -1,0 +1,11 @@
+# Contexto do build da imagem web (apps/frontend/Dockerfile), que parte da raiz do repositório.
+**/node_modules
+**/dist
+**/.angular
+**/coverage
+.git
+.github
+apps/backend
+deploy/aws
+**/.env
+**/.env.*

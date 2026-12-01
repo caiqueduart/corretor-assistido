@@ -1,0 +1,42 @@
+# Porta de entrada pública do sistema na AWS.
+# Com DOMINIO definido (ex.: 3.90.12.34.sslip.io), o Caddy pede o certificado
+# ao Let's Encrypt e serve em HTTPS; sem ele, atende só em HTTP na porta 80.
+{
+	admin off
+}
+
+{$DOMINIO::80} {
+	encode zstd gzip
+
+	# /metrics é só para o Prometheus, pela rede interna do Docker.
+	@metricas path /metrics /metrics/*
+	handle @metricas {
+		respond 404
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /healthz {
+		reverse_proxy backend:8080
+	}
+	handle /docs* {
+		reverse_proxy backend:8080
+	}
+	handle /grafana* {
+		reverse_proxy grafana:3000
+	}
+
+	# Interface Angular: qualquer rota desconhecida cai no index.html (SPA).
+	handle {
+		root * /srv
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
