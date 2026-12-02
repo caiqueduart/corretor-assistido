@@ -94,7 +94,7 @@ Perfis (os mesmos da POC): o **administrador** cadastra professores e outros usu
 
 - O token de acesso fica no `localStorage` até expirar (`SESSAO_DURACAO`, 12h por padrão). Uma resposta 401 encerra a sessão e volta ao login.
 - A configuração do admin (critérios, perfis sociolinguísticos e limiar de viés) vale na importação.
-- A correção espera o resultado (`?aguardar=true`). Sem `IA_API_KEY` (IA gratuita, Groq) nem `ANTHROPIC_API_KEY`, o back-end usa o motor simulado.
+- A correção espera o resultado (`?aguardar=true`). Sem `IA_API_KEY` (IA gratuita, Gemini) nem `ANTHROPIC_API_KEY`, o back-end usa o motor simulado.
 - Com o banco vazio, a tela de Redações oferece "Carregar textos de exemplo".
 - Propostas organizam as redações por atividade: a importação pode escolher a proposta (turma e título vêm dela), e a fila, as métricas e o CSV filtram por proposta. Proposta encerrada não recebe redações novas.
 - Alunos são identificados pela **matrícula** (4 a 20 letras e números, com ao menos um número). O nome real é opcional e fica só no navegador do professor (lista de chamada local), nunca no servidor nem na IA.

@@ -31,8 +31,8 @@ services:
             ADMIN_SENHA: ${ADMIN_SENHA:?defina ADMIN_SENHA no .env (10+ caracteres)}
             ADMIN_NOME: ${ADMIN_NOME:-Administrador}
             IA_API_KEY: ${IA_API_KEY:-}
-            IA_BASE_URL: ${IA_BASE_URL:-https://api.groq.com/openai/v1}
-            IA_MODELO: ${IA_MODELO:-openai/gpt-oss-120b}
+            IA_BASE_URL: ${IA_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+            IA_MODELO: ${IA_MODELO:-gemini-3.5-flash}
             ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
             SEED_EXEMPLOS: ${SEED_EXEMPLOS:-false}
         volumes:

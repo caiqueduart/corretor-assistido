@@ -13,7 +13,7 @@ type Config struct {
 	Endereco string // ADDR
 	BancoArq string // DB_PATH
 
-	// IA gratuita no formato OpenAI (Groq por padrão; Gemini, OpenRouter ou Ollama trocando a URL).
+	// IA gratuita no formato OpenAI (Gemini por padrão; Groq, OpenRouter ou Ollama trocando a URL).
 	// Tem prioridade sobre a Claude API quando IA_API_KEY está definida.
 	IAAPIKey  string // IA_API_KEY
 	IAModelo  string // IA_MODELO
@@ -44,8 +44,8 @@ func Carregar() (Config, error) {
 		Endereco:             env("ADDR", ":8080"),
 		BancoArq:             env("DB_PATH", "./dados/corretor.db"),
 		IAAPIKey:             os.Getenv("IA_API_KEY"),
-		IAModelo:             env("IA_MODELO", "openai/gpt-oss-120b"),
-		IABaseURL:            strings.TrimRight(env("IA_BASE_URL", "https://api.groq.com/openai/v1"), "/"),
+		IAModelo:             env("IA_MODELO", "gemini-3.5-flash"),
+		IABaseURL:            strings.TrimRight(env("IA_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"), "/"),
 		AnthropicAPIKey:      os.Getenv("ANTHROPIC_API_KEY"),
 		AnthropicModelo:      env("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
 		AnthropicBaseURL:     strings.TrimRight(env("ANTHROPIC_BASE_URL", "https://api.anthropic.com"), "/"),

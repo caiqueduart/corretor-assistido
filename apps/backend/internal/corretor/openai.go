@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 // Compativel é o motor de correção que fala o formato de chat da OpenAI
 // (POST {BaseURL}/chat/completions), aceito pela maioria dos provedores:
-// Groq (padrão, plano gratuito), Google Gemini, OpenRouter e Ollama.
+// Google Gemini (padrão, plano gratuito), Groq, OpenRouter e Ollama.
 // Trocar de provedor é só mudar BaseURL, Modelo e APIKey.
 //
 // Como na Claude API, só o texto, o tema e os critérios vão ao provedor:
@@ -21,11 +23,18 @@ import (
 type Compativel struct {
 	APIKey     string
 	Modelo     string
-	BaseURL    string // ex.: https://api.groq.com/openai/v1
+	BaseURL    string // ex.: https://generativelanguage.googleapis.com/v1beta/openai
 	MaxTokens  int
 	HTTP       *http.Client
 	Tentativas int // tentativas em erros temporários (padrão 3)
+
+	// semEsquema fica ligado quando o provedor recusou o JSON Schema em response_format;
+	// a partir daí o pedido usa {"type":"json_object"} e o esquema segue só nas instruções.
+	semEsquema atomic.Bool
 }
+
+// errPedidoInvalido marca um HTTP 400 que não se encaixa nos outros casos.
+var errPedidoInvalido = errors.New("pedido recusado pelo provedor")
 
 func (c *Compativel) Nome() string { return "ia" }
 
@@ -84,23 +93,43 @@ func (c *Compativel) chamar(ctx context.Context, nome, sistema, usuario string, 
 		return err
 	}
 	sistema += "\n\nResponda SOMENTE com um objeto JSON válido que siga este JSON Schema, sem texto antes ou depois:\n" + string(esq)
-	corpo, err := json.Marshal(pedidoChat{
-		Model: c.Modelo,
-		Messages: []mensagemAPI{
-			{Role: "system", Content: sistema},
-			{Role: "user", Content: usuario},
-		},
-		MaxTokens:   maxTok,
-		Temperature: 0.2,
-		ResponseFormat: map[string]any{
-			"type":        "json_schema",
-			"json_schema": map[string]any{"name": nome, "schema": schema},
-		},
+	montar := func(formato map[string]any) ([]byte, error) {
+		return json.Marshal(pedidoChat{
+			Model: c.Modelo,
+			Messages: []mensagemAPI{
+				{Role: "system", Content: sistema},
+				{Role: "user", Content: usuario},
+			},
+			MaxTokens:      maxTok,
+			Temperature:    0.2,
+			ResponseFormat: formato,
+		})
+	}
+	tentar := func(formato map[string]any) error {
+		corpo, err := montar(formato)
+		if err != nil {
+			return err
+		}
+		return repetir(ctx, c.Tentativas, func() (string, time.Duration, error) { return c.enviar(ctx, corpo) }, destino)
+	}
+	modoJSON := map[string]any{"type": "json_object"}
+	if c.semEsquema.Load() {
+		return tentar(modoJSON)
+	}
+	err = tentar(map[string]any{
+		"type":        "json_schema",
+		"json_schema": map[string]any{"name": nome, "schema": schema},
 	})
-	if err != nil {
+	if !errors.Is(err, errPedidoInvalido) {
 		return err
 	}
-	return repetir(ctx, c.Tentativas, func() (string, time.Duration, error) { return c.enviar(ctx, corpo) }, destino)
+	// Alguns provedores (ex.: a camada OpenAI do Gemini) não aceitam todo o JSON Schema.
+	// Tenta de novo pedindo só JSON; se der certo, segue assim.
+	if tentar(modoJSON) != nil {
+		return err
+	}
+	c.semEsquema.Store(true)
+	return nil
 }
 
 // enviar faz uma chamada e devolve o JSON da resposta (mesma convenção de espera de Anthropic.enviar).
@@ -142,6 +171,8 @@ func (c *Compativel) enviar(ctx context.Context, corpo []byte) (string, time.Dur
 			return "", 0, fmt.Errorf("%w (%s)", ErrFormato, msg)
 		case res.StatusCode == http.StatusBadRequest && (strings.Contains(baixa, "context_length") || strings.Contains(baixa, "too long") || strings.Contains(baixa, "maximum context")):
 			return "", -1, fmt.Errorf("%w (%s)", ErrTextoMuitoLong, msg)
+		case res.StatusCode == http.StatusBadRequest:
+			return "", -1, fmt.Errorf("%w: %w (%s)", ErrConfiguracao, errPedidoInvalido, msg)
 		default:
 			return "", -1, fmt.Errorf("%w (%s)", ErrConfiguracao, msg)
 		}

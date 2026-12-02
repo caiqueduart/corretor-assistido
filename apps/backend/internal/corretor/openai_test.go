@@ -93,7 +93,7 @@ func TestCompativelErros(t *testing.T) {
 		{"indisponivel", 503, `{"error":{"message":"over capacity"}}`, ErrIndisponivel, 2},
 		{"esquema", 400, `{"error":{"message":"Generated JSON does not match the expected schema.","code":"json_validate_failed"}}`, ErrFormato, 2},
 		{"chave", 401, `{"error":{"message":"Invalid API Key"}}`, ErrConfiguracao, 1},
-		{"gemini", 400, `[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]`, ErrConfiguracao, 1},
+		{"gemini", 400, `[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]`, ErrConfiguracao, 2},
 		{"recusa", 200, respostaChatJSON("{}", "content_filter"), ErrRecusa, 1},
 		{"cortada", 200, respostaChatJSON(`{"apont`, "length"), ErrFormato, 1},
 	}
@@ -128,5 +128,35 @@ func TestExtrairJSON(t *testing.T) {
 		if got := extrairJSON(entrada); got != saida {
 			t.Errorf("extrairJSON(%q) = %q", entrada, got)
 		}
+	}
+}
+
+func TestCompativelSemEsquemaQuandoProvedorRecusa(t *testing.T) {
+	var formatos []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p struct {
+			ResponseFormat struct {
+				Type string `json:"type"`
+			} `json:"response_format"`
+		}
+		corpo, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(corpo, &p)
+		formatos = append(formatos, p.ResponseFormat.Type)
+		if p.ResponseFormat.Type == "json_schema" {
+			w.WriteHeader(400)
+			_, _ = io.WriteString(w, `[{"error":{"code":400,"message":"Invalid JSON payload received.","status":"INVALID_ARGUMENT"}}]`)
+			return
+		}
+		_, _ = io.WriteString(w, respostaChatJSON(`{"apontamentos":[],"comentario_geral":"Ok."}`, "stop"))
+	}))
+	defer srv.Close()
+	c := &Compativel{APIKey: "k", Modelo: "gemini-3.5-flash", BaseURL: srv.URL, HTTP: srv.Client()}
+	for i := 0; i < 2; i++ {
+		if _, err := c.Corrigir(context.Background(), "texto", []string{"ortografia"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if strings.Join(formatos, ",") != "json_schema,json_object,json_object" {
+		t.Fatalf("formatos = %v", formatos)
 	}
 }

@@ -18,7 +18,7 @@ Sem `IA_API_KEY` nem `ANTHROPIC_API_KEY`, o servidor sobe só com a correção s
 
 ### IA gratuita
 
-A correção por IA usa por padrão o [Groq](https://console.groq.com) no plano gratuito, com o modelo aberto `openai/gpt-oss-120b`. Crie a conta, gere a chave em *API Keys* e coloque em `IA_API_KEY`. O motor (`internal/corretor/openai.go`) fala o formato de chat da OpenAI, então outros provedores funcionam trocando só `IA_BASE_URL` e `IA_MODELO` (exemplos no `.env.example`). Antes de trocar, confira a política de dados do provedor: no plano grátis do Gemini, por exemplo, o Google pode usar o conteúdo enviado para melhorar os produtos dele. O plano gratuito tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
+A correção por IA usa por padrão o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. O motor (`internal/corretor/openai.go`) fala o formato de chat da OpenAI, então outros provedores funcionam trocando só `IA_BASE_URL` e `IA_MODELO` (exemplos no `.env.example`). Atenção à política de dados: no plano grátis do Gemini, o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula, turma ou perfil do aluno). O Groq é uma alternativa grátis que não usa os dados para treino. Se o provedor recusar o JSON Schema, o motor passa a pedir só JSON (o esquema segue nas instruções). O plano gratuito tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
 
 Com Docker:
 
@@ -36,8 +36,8 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `ADDR`                                     | `:8080`                                         | Endereço HTTP                                   |
 | `DB_PATH`                                  | `./dados/corretor.db`                           | Arquivo SQLite                                  |
 | `IA_API_KEY`                               | vazio                                           | Liga a correção por IA gratuita (prioridade)    |
-| `IA_BASE_URL`                              | `https://api.groq.com/openai/v1`                | Provedor no formato OpenAI                      |
-| `IA_MODELO`                                | `openai/gpt-oss-120b`                           | Modelo usado na correção                        |
+| `IA_BASE_URL`                              | Gemini (`…/v1beta/openai`)                      | Provedor no formato OpenAI                      |
+| `IA_MODELO`                                | `gemini-3.5-flash`                              | Modelo usado na correção                        |
 | `ANTHROPIC_API_KEY`                        | vazio                                           | Liga a correção pela Claude API (paga)          |
 | `ANTHROPIC_MODEL`                          | `claude-sonnet-5-5`                             | Modelo da Claude API                            |
 | `ANTHROPIC_VERSION`                        | `2026-10-21`                                    | Cabeçalho `anthropic-version`                   |
