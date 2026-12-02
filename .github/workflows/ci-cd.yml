@@ -158,6 +158,9 @@ jobs:
                   DOMINIO: ${{ vars.DOMINIO }}
                   ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL || 'admin@escola.exemplo' }}
                   ADMIN_SENHA: ${{ secrets.ADMIN_SENHA }}
+                  IA_API_KEY: ${{ secrets.IA_API_KEY }}
+                  IA_BASE_URL: ${{ vars.IA_BASE_URL || 'https://api.groq.com/openai/v1' }}
+                  IA_MODELO: ${{ vars.IA_MODELO || 'openai/gpt-oss-120b' }}
                   ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
                   GRAFANA_SENHA: ${{ secrets.GRAFANA_SENHA }}
                   GRAFANA_ANONIMO: ${{ vars.GRAFANA_ANONIMO || 'false' }}
@@ -172,6 +175,9 @@ jobs:
                     echo "IMAGEM_WEB=${{ needs.imagens.outputs.web }}"
                     echo "ADMIN_EMAIL=$ADMIN_EMAIL"
                     echo "ADMIN_SENHA=$ADMIN_SENHA"
+                    echo "IA_API_KEY=$IA_API_KEY"
+                    echo "IA_BASE_URL=$IA_BASE_URL"
+                    echo "IA_MODELO=$IA_MODELO"
                     echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
                     echo "SEED_EXEMPLOS=$SEED_EXEMPLOS"
                     echo "GRAFANA_SENHA=$GRAFANA_SENHA"

@@ -41,7 +41,7 @@ Preços on-demand em `us-east-1` (Norte da Virgínia), a região mais barata:
 
 Com US$ 100 de crédito, dá uns 4 meses ligado direto. Com `t3.micro` (1 GB, mais apertado para o Grafana) cai para ≈ US$ 13/mês. A stack cria também um **alerta de custo** que manda e-mail quando o gasto do mês passa de 80% do limite (US$ 25 por padrão) ou quando a previsão passa do limite.
 
-> A chave da API da Anthropic (`ANTHROPIC_API_KEY`) é cobrada à parte, pela Anthropic. Sem ela, o sistema usa o motor simulado, que basta para a apresentação.
+> A correção por IA usa o plano gratuito do Groq (`IA_API_KEY`, sem custo e sem cartão; a chave sai em https://console.groq.com/keys). Sem chave nenhuma, o sistema usa o motor simulado, que basta para a apresentação. A Claude API (`ANTHROPIC_API_KEY`) continua disponível, mas é paga à parte.
 
 ## Passo a passo (uma vez só)
 
@@ -72,7 +72,8 @@ Aba **Secrets** (valores escondidos):
 | `EC2_SSH_KEY` | conteúdo inteiro do `corretor-deploy.pem` (abra no bloco de notas e cole, incluindo as linhas `-----BEGIN` e `-----END`) |
 | `ADMIN_SENHA` | senha do administrador do sistema (10+ caracteres) |
 | `GRAFANA_SENHA` | senha do usuário `admin` do Grafana |
-| `ANTHROPIC_API_KEY` | opcional, liga a correção por IA |
+| `IA_API_KEY` | opcional, chave grátis do Groq; liga a correção por IA |
+| `ANTHROPIC_API_KEY` | opcional, Claude API (paga); só vale sem `IA_API_KEY` |
 
 Aba **Variables**:
 
@@ -83,6 +84,8 @@ Aba **Variables**:
 | `ADMIN_EMAIL` | opcional, e-mail do admin (padrão `admin@escola.exemplo`) |
 | `GRAFANA_ANONIMO` | opcional, `true` deixa ver o Grafana sem login (útil na apresentação) |
 | `SEED_EXEMPLOS` | opcional, `true` (padrão) carrega as redações de exemplo |
+| `IA_MODELO` | opcional, modelo da IA (padrão `openai/gpt-oss-120b`) |
+| `IA_BASE_URL` | opcional, outro provedor no formato OpenAI (padrão Groq) |
 
 ### 4. Publicar
 

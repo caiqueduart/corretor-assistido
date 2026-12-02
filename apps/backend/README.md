@@ -7,14 +7,18 @@ API em Go do corretor assistido de produções textuais. A IA aponta os desvios,
 Requisitos: Go 1.24 ou mais novo e um compilador C (o driver do SQLite usa cgo).
 
 ```bash
-cp .env.example .env              # ajuste ANTHROPIC_API_KEY e ADMIN_*
+cp .env.example .env              # ajuste IA_API_KEY e ADMIN_*
 set -a; source .env; set +a
 SEED_EXEMPLOS=true go run ./cmd/server
 ```
 
 No primeiro início, o banco é criado em `./dados/corretor.db` junto com o administrador. Sem `ADMIN_SENHA`, uma senha é gerada e aparece **uma única vez** no log. `SEED_EXEMPLOS=true` carrega os 8 textos do roteiro de demonstração, os mesmos da interface.
 
-Sem `ANTHROPIC_API_KEY`, o servidor sobe só com a correção simulada (regras fixas), suficiente para demonstrar o fluxo.
+Sem `IA_API_KEY` nem `ANTHROPIC_API_KEY`, o servidor sobe só com a correção simulada (regras fixas), suficiente para demonstrar o fluxo.
+
+### IA gratuita
+
+A correção por IA usa por padrão o [Groq](https://console.groq.com) no plano gratuito, com o modelo aberto `openai/gpt-oss-120b`. Crie a conta, gere a chave em *API Keys* e coloque em `IA_API_KEY`. O motor (`internal/corretor/openai.go`) fala o formato de chat da OpenAI, então outros provedores funcionam trocando só `IA_BASE_URL` e `IA_MODELO` (exemplos no `.env.example`). Antes de trocar, confira a política de dados do provedor: no plano grátis do Gemini, por exemplo, o Google pode usar o conteúdo enviado para melhorar os produtos dele. O plano gratuito tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
 
 Com Docker:
 
@@ -31,8 +35,11 @@ Testes: `make testar` (ou `go test -race ./...`).
 | ------------------------------------------ | ----------------------------------------------- | ----------------------------------------------- |
 | `ADDR`                                     | `:8080`                                         | Endereço HTTP                                   |
 | `DB_PATH`                                  | `./dados/corretor.db`                           | Arquivo SQLite                                  |
-| `ANTHROPIC_API_KEY`                        | vazio                                           | Liga a correção por IA                          |
-| `ANTHROPIC_MODEL`                          | `claude-sonnet-5-5`                             | Modelo usado na correção                        |
+| `IA_API_KEY`                               | vazio                                           | Liga a correção por IA gratuita (prioridade)    |
+| `IA_BASE_URL`                              | `https://api.groq.com/openai/v1`                | Provedor no formato OpenAI                      |
+| `IA_MODELO`                                | `openai/gpt-oss-120b`                           | Modelo usado na correção                        |
+| `ANTHROPIC_API_KEY`                        | vazio                                           | Liga a correção pela Claude API (paga)          |
+| `ANTHROPIC_MODEL`                          | `claude-sonnet-5-5`                             | Modelo da Claude API                            |
 | `ANTHROPIC_VERSION`                        | `2026-10-21`                                    | Cabeçalho `anthropic-version`                   |
 | `CORRECAO_CONCORRENCIA`                    | `4`                                             | Correções simultâneas                           |
 | `CORRECAO_TIMEOUT`                         | `150s`                                          | Tempo máximo de uma correção                    |
@@ -175,7 +182,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 cmd/server          ponto de entrada, administrador inicial e encerramento gracioso
 cmd/demo            recria a base de demonstração (conteúdo fictício)
 internal/api        rotas HTTP, autenticação por perfil, correção em segundo plano, OpenAPI e Swagger UI (docs/)
-internal/corretor   motor da Claude API, motor simulado e localização dos trechos
+internal/corretor   motores de IA (formato OpenAI e Claude API), motor simulado e localização dos trechos
 internal/extracao   leitura de PDF, DOCX e TXT
 internal/metricas   discordância, equidade e ganho entre versões
 internal/store      SQLite, migrações e consultas

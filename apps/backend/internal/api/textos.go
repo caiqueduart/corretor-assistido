@@ -376,7 +376,7 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		}
 	case dominio.MotorIA:
 		if s.ia == nil {
-			falha(w, http.StatusUnprocessableEntity, "ia_nao_configurada", "A correção por IA não está configurada neste servidor. Use o motor \"simulado\" ou configure ANTHROPIC_API_KEY.")
+			falha(w, http.StatusUnprocessableEntity, "ia_nao_configurada", "A correção por IA não está configurada neste servidor. Use o motor \"simulado\" ou configure IA_API_KEY (ou ANTHROPIC_API_KEY).")
 			return
 		}
 		m = s.ia

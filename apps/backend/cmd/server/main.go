@@ -66,14 +66,21 @@ func executar(log *slog.Logger) error {
 	}
 
 	var ia corretor.Motor
-	if cfg.AnthropicAPIKey != "" {
+	switch {
+	case cfg.IAAPIKey != "":
+		ia = &corretor.Compativel{
+			APIKey: cfg.IAAPIKey, Modelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
+			HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
+		}
+		log.Info("correção por IA ativa", "provedor", cfg.IABaseURL, "modelo", cfg.IAModelo)
+	case cfg.AnthropicAPIKey != "":
 		ia = &corretor.Anthropic{
 			APIKey: cfg.AnthropicAPIKey, Modelo: cfg.AnthropicModelo, BaseURL: cfg.AnthropicBaseURL,
 			Versao: cfg.AnthropicVersao, HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
 		}
 		log.Info("correção por IA ativa", "modelo", cfg.AnthropicModelo)
-	} else {
-		log.Warn("ANTHROPIC_API_KEY não definida: só a correção simulada está disponível")
+	default:
+		log.Warn("IA_API_KEY e ANTHROPIC_API_KEY não definidas: só a correção simulada está disponível")
 	}
 
 	srv := api.Novo(st, cfg, log, ia)

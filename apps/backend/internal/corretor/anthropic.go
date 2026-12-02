@@ -129,13 +129,18 @@ func (a *Anthropic) chamar(ctx context.Context, sistema, usuario string, schema 
 	if err != nil {
 		return err
 	}
-	tentativas := a.Tentativas
+	return repetir(ctx, a.Tentativas, func() (string, time.Duration, error) { return a.enviar(ctx, corpo) }, destino)
+}
+
+// repetir chama enviar e decodifica o JSON da resposta em destino, repetindo
+// nos erros temporários (espera >= 0) com recuo exponencial. Serve a todos os motores de IA.
+func repetir(ctx context.Context, tentativas int, enviar func() (string, time.Duration, error), destino any) error {
 	if tentativas <= 0 {
 		tentativas = 3
 	}
 	var ultimo error
 	for t := 0; t < tentativas; t++ {
-		texto, espera, err := a.enviar(ctx, corpo)
+		texto, espera, err := enviar()
 		if err == nil {
 			if err := json.Unmarshal([]byte(texto), destino); err != nil {
 				return fmt.Errorf("%w: %v", ErrFormato, err)
