@@ -18,6 +18,7 @@ import (
 	"corretor-textual/internal/config"
 	"corretor-textual/internal/corretor"
 	"corretor-textual/internal/dominio"
+	"corretor-textual/internal/ia"
 	"corretor-textual/internal/observabilidade"
 	"corretor-textual/internal/store"
 )
@@ -26,8 +27,7 @@ type Servidor struct {
 	st        *store.Store
 	cfg       config.Config
 	log       *slog.Logger
-	ia        corretor.Motor // nil quando a chave da API não está configurada
-	simulado  corretor.Motor
+	corretor  *corretor.Corretor // nil quando a IA não está configurada (IA_API_KEY)
 	fila      chan struct{}
 	ctx       context.Context
 	cancelar  context.CancelFunc
@@ -39,15 +39,19 @@ type Servidor struct {
 	obs            *observabilidade.Metricas
 }
 
-// Novo monta o servidor. ia pode ser nil (só a correção simulada fica disponível).
-func Novo(st *store.Store, cfg config.Config, log *slog.Logger, ia corretor.Motor) *Servidor {
+// Novo monta o servidor. prov pode ser nil: o sistema funciona, mas a correção
+// responde que a IA não está configurada.
+func Novo(st *store.Store, cfg config.Config, log *slog.Logger, prov ia.Provedor) *Servidor {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Servidor{
-		st: st, cfg: cfg, log: log, ia: ia, simulado: corretor.Simulado{},
+		st: st, cfg: cfg, log: log,
 		fila: make(chan struct{}, cfg.CorrecaoConcorrencia), ctx: ctx, cancelar: cancel,
 		limitador:      auth.NovoLimitador(5, 15*time.Minute),
 		limitadorAluno: auth.NovoLimitador(10, 15*time.Minute),
 		mux:            http.NewServeMux(),
+	}
+	if prov != nil {
+		s.corretor = &corretor.Corretor{IA: prov}
 	}
 	s.obs = observabilidade.Nova(func() float64 { return float64(len(s.fila)) }, cfg.CorrecaoConcorrencia)
 	s.rotas()
@@ -332,7 +336,7 @@ func (s *Servidor) saude(w http.ResponseWriter, r *http.Request) {
 		falha(w, http.StatusServiceUnavailable, "banco_indisponivel", "O banco de dados não respondeu.")
 		return
 	}
-	escrever(w, http.StatusOK, map[string]any{"status": "ok", "ia_configurada": s.ia != nil})
+	escrever(w, http.StatusOK, map[string]any{"status": "ok", "ia_configurada": s.corretor != nil})
 }
 
 func (s *Servidor) login(w http.ResponseWriter, r *http.Request) {

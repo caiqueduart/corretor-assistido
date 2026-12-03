@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"corretor-textual/internal/dominio"
 )
@@ -111,7 +112,7 @@ func (s *Store) CriarTexto(ctx context.Context, t dominio.Texto) (dominio.Texto,
 	if t.ID == "" {
 		t.ID = NovoID()
 	}
-	agora := s.now().UTC()
+	agora := time.Now().UTC()
 	if t.CriadoEm.IsZero() {
 		t.CriadoEm = agora
 	}
@@ -325,7 +326,7 @@ func (s *Store) IniciarCorrecao(ctx context.Context, id string) (dominio.Texto, 
 	case dominio.StatusConcluido:
 		return t, ErrConflito{"A devolutiva deste texto já foi enviada e não pode ser corrigida de novo."}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET status = 'corrigindo', erro_correcao = '', atualizado_em = ? WHERE id = ?`, ms(s.now()), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE textos SET status = 'corrigindo', erro_correcao = '', atualizado_em = ? WHERE id = ?`, ms(time.Now()), id); err != nil {
 		return t, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -372,7 +373,7 @@ func (s *Store) SalvarCorrecao(ctx context.Context, id string, r ResultadoCorrec
 		return err
 	}
 	crit, _ := json.Marshal(r.Criterios)
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	if _, err := tx.ExecContext(ctx, `UPDATE textos SET status = 'revisao', motor = ?, criterios_usados = ?, comentario_ia = ?,
 		comentario_professor = ?, descartados = ?, erro_correcao = '', avaliado_em = ?, atualizado_em = ? WHERE id = ?`,
 		r.Motor, string(crit), r.Comentario, r.Comentario, r.Descartados, agora, agora, id); err != nil {
@@ -385,7 +386,7 @@ func (s *Store) SalvarCorrecao(ctx context.Context, id string, r ResultadoCorrec
 func (s *Store) FalharCorrecao(ctx context.Context, id, mensagem string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE textos SET
 		status = CASE WHEN avaliado_em IS NULL THEN 'pendente' ELSE 'revisao' END,
-		erro_correcao = ?, atualizado_em = ? WHERE id = ? AND status = 'corrigindo'`, mensagem, ms(s.now()), id)
+		erro_correcao = ?, atualizado_em = ? WHERE id = ? AND status = 'corrigindo'`, mensagem, ms(time.Now()), id)
 	return err
 }
 
@@ -393,7 +394,7 @@ func (s *Store) FalharCorrecao(ctx context.Context, id, mensagem string) error {
 func (s *Store) ResetarCorrecoesInterrompidas(ctx context.Context) (int, error) {
 	res, err := s.db.ExecContext(ctx, `UPDATE textos SET
 		status = CASE WHEN avaliado_em IS NULL THEN 'pendente' ELSE 'revisao' END,
-		erro_correcao = 'A correção foi interrompida. Tente de novo.', atualizado_em = ? WHERE status = 'corrigindo'`, ms(s.now()))
+		erro_correcao = 'A correção foi interrompida. Tente de novo.', atualizado_em = ? WHERE status = 'corrigindo'`, ms(time.Now()))
 	if err != nil {
 		return 0, err
 	}
@@ -434,7 +435,7 @@ func (s *Store) Decidir(ctx context.Context, textoID, apID string, decisao *domi
 	if err := exigirRevisao(ctx, tx, textoID); err != nil {
 		return dominio.Apontamento{}, err
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	var res sql.Result
 	if decisao == nil {
 		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = NULL, sugestao_final = NULL, decidido_por = NULL, decidido_em = NULL WHERE id = ? AND texto_id = ?`, apID, textoID)
@@ -469,7 +470,7 @@ func (s *Store) DecidirTodos(ctx context.Context, textoID string, decisao domini
 	if err := exigirRevisao(ctx, tx, textoID); err != nil {
 		return 0, err
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	consulta := `UPDATE apontamentos SET decisao = ?, sugestao_final = NULL, decidido_por = ?, decidido_em = ? WHERE texto_id = ?`
 	if apenasPendentes {
 		consulta += ` AND decisao IS NULL`
@@ -494,7 +495,7 @@ func (s *Store) AtualizarComentario(ctx context.Context, textoID, comentario str
 	if err := exigirRevisao(ctx, tx, textoID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ?, atualizado_em = ? WHERE id = ?`, comentario, ms(s.now()), textoID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ?, atualizado_em = ? WHERE id = ?`, comentario, ms(time.Now()), textoID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -523,7 +524,7 @@ func (s *Store) Enviar(ctx context.Context, textoID string, comentario *string, 
 	if pendentes > 0 {
 		return ErrConflito{fmt.Sprintf("Valide as %d notas pendentes antes de enviar.", pendentes)}
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	if comentario != nil {
 		if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ? WHERE id = ?`, *comentario, textoID); err != nil {
 			return err

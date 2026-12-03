@@ -598,7 +598,7 @@
     {
       "type": "timeseries",
       "title": "Correções por resultado",
-      "description": "Correções concluídas (ok) ou com falha (erro), por motor (ia ou simulado).",
+      "description": "Correções concluídas (ok) ou com falha (erro), por modelo de IA.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -607,8 +607,8 @@
       },
       "targets": [
         {
-          "expr": "sum by (motor, resultado) (increase(corretor_correcoes_total[$__rate_interval]))",
-          "legendFormat": "{{motor}} / {{resultado}}",
+          "expr": "sum by (modelo, resultado) (increase(corretor_correcoes_total[$__rate_interval]))",
+          "legendFormat": "{{modelo}} / {{resultado}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -656,8 +656,8 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le, motor) (rate(corretor_correcao_duracao_segundos_bucket[$__rate_interval])))",
-          "legendFormat": "{{motor}}",
+          "expr": "histogram_quantile(0.95, sum by (le, modelo) (rate(corretor_correcao_duracao_segundos_bucket[$__rate_interval])))",
+          "legendFormat": "{{modelo}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",

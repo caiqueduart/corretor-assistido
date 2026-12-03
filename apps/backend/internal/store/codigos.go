@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"corretor-textual/internal/dominio"
 )
@@ -30,7 +31,7 @@ func (s *Store) GravarCodigo(ctx context.Context, c dominio.CodigoAcesso, hash s
 	if c.ID == "" {
 		c.ID = NovoID()
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return c, err
@@ -76,7 +77,7 @@ func (s *Store) ListarCodigos(ctx context.Context, turma string) ([]dominio.Codi
 
 // RevogarCodigo desativa o código ativo do aluno.
 func (s *Store) RevogarCodigo(ctx context.Context, aluno string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE codigos_acesso SET revogado_em = ? WHERE aluno_codigo = ? AND revogado_em IS NULL`, ms(s.now()), aluno)
+	res, err := s.db.ExecContext(ctx, `UPDATE codigos_acesso SET revogado_em = ? WHERE aluno_codigo = ? AND revogado_em IS NULL`, ms(time.Now()), aluno)
 	if err != nil {
 		return err
 	}
@@ -92,7 +93,7 @@ func (s *Store) UsarCodigo(ctx context.Context, hash string) (dominio.CodigoAces
 	if err != nil {
 		return c, err
 	}
-	agora := s.now().UTC()
+	agora := time.Now().UTC()
 	_, err = s.db.ExecContext(ctx, `UPDATE codigos_acesso SET ultimo_uso = ? WHERE id = ?`, ms(agora), c.ID)
 	c.UltimoUso = &agora
 	return c, err
@@ -101,7 +102,7 @@ func (s *Store) UsarCodigo(ctx context.Context, hash string) (dominio.CodigoAces
 // SubstituirConteudo troca o texto de uma entrega ainda não corrigida (reenvio do aluno).
 func (s *Store) SubstituirConteudo(ctx context.Context, textoID, conteudo string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE textos SET conteudo = ?, erro_correcao = '', atualizado_em = ? WHERE id = ? AND status = 'pendente'`,
-		conteudo, ms(s.now()), textoID)
+		conteudo, ms(time.Now()), textoID)
 	if err != nil {
 		return err
 	}

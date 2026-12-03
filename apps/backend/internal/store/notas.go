@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"corretor-textual/internal/dominio"
 )
@@ -91,7 +92,7 @@ func (s *Store) ValidarNotas(ctx context.Context, textoID string, notas map[stri
 	for _, n := range atuais {
 		existe[n.Chave] = true
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	for chave, nota := range notas {
 		if !existe[chave] {
 			return nil, ErrConflito{fmt.Sprintf("A redação não tem nota para %q.", chave)}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"corretor-textual/internal/dominio"
 )
@@ -45,7 +46,7 @@ func (s *Store) CriarProposta(ctx context.Context, p dominio.Proposta) (dominio.
 	if p.ID == "" {
 		p.ID = NovoID()
 	}
-	agora := ms(s.now())
+	agora := ms(time.Now())
 	turmas, _ := json.Marshal(p.Turmas)
 	_, err := s.db.ExecContext(ctx, `INSERT INTO propostas (id, tema, genero, enunciado, turmas, prazo, encerrada, modalidade, enem, criado_por, criado_em, atualizado_em)
 		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
@@ -127,7 +128,7 @@ func (s *Store) AtualizarProposta(ctx context.Context, id string, a AlteracaoPro
 	}
 	turmas, _ := json.Marshal(atual.Turmas)
 	if _, err := s.db.ExecContext(ctx, `UPDATE propostas SET tema = ?, genero = ?, enunciado = ?, turmas = ?, prazo = ?, encerrada = ?, modalidade = ?, enem = ?, atualizado_em = ? WHERE id = ?`,
-		atual.Tema, atual.Genero, atual.Enunciado, string(turmas), nulo(atual.Prazo), b2i(atual.Encerrada), atual.Modalidade, b2i(atual.Modalidade == dominio.ModalidadeEnem), ms(s.now()), id); err != nil {
+		atual.Tema, atual.Genero, atual.Enunciado, string(turmas), nulo(atual.Prazo), b2i(atual.Encerrada), atual.Modalidade, b2i(atual.Modalidade == dominio.ModalidadeEnem), ms(time.Now()), id); err != nil {
 		return atual, err
 	}
 	return s.BuscarProposta(ctx, id)

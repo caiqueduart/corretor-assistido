@@ -13,16 +13,11 @@ type Config struct {
 	Endereco string // ADDR
 	BancoArq string // DB_PATH
 
-	// IA gratuita no formato OpenAI (Gemini por padrão; Groq, OpenRouter ou Ollama trocando a URL).
-	// Tem prioridade sobre a Claude API quando IA_API_KEY está definida.
+	// IA que faz a correção, no formato de chat da OpenAI (Gemini por padrão;
+	// outro serviço compatível troca só a URL e o modelo).
 	IAAPIKey  string // IA_API_KEY
 	IAModelo  string // IA_MODELO
 	IABaseURL string // IA_BASE_URL
-
-	AnthropicAPIKey  string // ANTHROPIC_API_KEY
-	AnthropicModelo  string // ANTHROPIC_MODEL
-	AnthropicBaseURL string // ANTHROPIC_BASE_URL
-	AnthropicVersao  string // ANTHROPIC_VERSION
 
 	CorrecaoConcorrencia int           // CORRECAO_CONCORRENCIA
 	CorrecaoTimeout      time.Duration // CORRECAO_TIMEOUT
@@ -46,10 +41,6 @@ func Carregar() (Config, error) {
 		IAAPIKey:             os.Getenv("IA_API_KEY"),
 		IAModelo:             env("IA_MODELO", "gemini-3.5-flash"),
 		IABaseURL:            strings.TrimRight(env("IA_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"), "/"),
-		AnthropicAPIKey:      os.Getenv("ANTHROPIC_API_KEY"),
-		AnthropicModelo:      env("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
-		AnthropicBaseURL:     strings.TrimRight(env("ANTHROPIC_BASE_URL", "https://api.anthropic.com"), "/"),
-		AnthropicVersao:      env("ANTHROPIC_VERSION", "2026-10-21"),
 		AdminEmail:           os.Getenv("ADMIN_EMAIL"),
 		AdminSenha:           os.Getenv("ADMIN_SENHA"),
 		AdminNome:            env("ADMIN_NOME", "Administrador"),

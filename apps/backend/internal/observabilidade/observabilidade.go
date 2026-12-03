@@ -47,13 +47,13 @@ func Nova(emAndamento func() float64, capacidade int) *Metricas {
 		}, []string{"metodo", "rota"}),
 		correcoes: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "corretor_correcoes_total",
-			Help: "Correções executadas, por motor (ia ou simulado) e resultado (ok ou erro).",
-		}, []string{"motor", "resultado"}),
+			Help: "Correções executadas, por modelo de IA e resultado (ok ou erro).",
+		}, []string{"modelo", "resultado"}),
 		correcao: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name:    "corretor_correcao_duracao_segundos",
-			Help:    "Tempo de uma correção completa (apontamentos e notas), por motor.",
+			Help:    "Tempo de uma correção completa (apontamentos e notas), por modelo de IA.",
 			Buckets: []float64{0.1, 0.5, 1, 2.5, 5, 10, 20, 30, 60, 90, 150},
-		}, []string{"motor"}),
+		}, []string{"modelo"}),
 	}
 	m.reg.MustRegister(
 		m.requisicao, m.duracao, m.correcoes, m.correcao,
@@ -87,11 +87,11 @@ func (m *Metricas) Requisicao(metodo, rota string, status int, d time.Duration) 
 }
 
 // Correcao registra o fim de uma correção.
-func (m *Metricas) Correcao(motor string, ok bool, d time.Duration) {
+func (m *Metricas) Correcao(modelo string, ok bool, d time.Duration) {
 	resultado := "ok"
 	if !ok {
 		resultado = "erro"
 	}
-	m.correcoes.WithLabelValues(motor, resultado).Inc()
-	m.correcao.WithLabelValues(motor).Observe(d.Seconds())
+	m.correcoes.WithLabelValues(modelo, resultado).Inc()
+	m.correcao.WithLabelValues(modelo).Observe(d.Seconds())
 }

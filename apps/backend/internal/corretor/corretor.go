@@ -1,5 +1,5 @@
-// Package corretor gera os apontamentos de correção de um texto,
-// com a Claude API ou com regras de demonstração.
+// Package corretor gera a correção de um texto com a IA: os apontamentos de
+// cada desvio e as notas sugeridas. A IA em si fica atrás do adaptador ia.Provedor.
 package corretor
 
 import (
@@ -9,69 +9,52 @@ import (
 	"strings"
 
 	"corretor-textual/internal/dominio"
+	"corretor-textual/internal/ia"
 )
 
 // MaxCaracteres limita o tamanho de um texto enviado à correção.
 const MaxCaracteres = 20000
 
-// Bruto é um apontamento como o motor o devolve, antes de ser localizado no texto.
+// Corretor corrige e avalia textos usando um provedor de IA.
+type Corretor struct {
+	IA ia.Provedor
+}
+
+// Bruto é um apontamento como a IA o devolve, antes de ser localizado no texto.
 type Bruto struct {
 	Trecho     string `json:"trecho"`
 	Sugestao   string `json:"sugestao"`
 	Criterio   string `json:"criterio"`
 	Explicacao string `json:"explicacao"`
 	Variacao   bool   `json:"variacao"`
-
-	// posicao em bytes, quando o motor já sabe onde o trecho está (-1 ou 0 = desconhecida).
-	posicao int
-	temPos  bool
 }
 
-// Resposta é a saída de um motor.
+// Resposta é a saída da IA na correção.
 type Resposta struct {
 	Apontamentos    []Bruto `json:"apontamentos"`
 	ComentarioGeral string  `json:"comentario_geral"`
 }
 
-// Motor corrige um texto segundo os critérios ativos.
-// O motor recebe só o texto e os critérios: código do estudante, turma e
-// perfil sociolinguístico nunca saem do servidor.
-type Motor interface {
-	Nome() string
-	Corrigir(ctx context.Context, texto string, criterios []string) (Resposta, error)
-}
-
-// Erros que o motor pode devolver. A API traduz cada um para o professor.
-var (
-	ErrRecusa         = errors.New("a IA recusou este texto")
-	ErrFormato        = errors.New("a IA respondeu fora do formato esperado")
-	ErrLimite         = errors.New("limite de uso da IA atingido")
-	ErrIndisponivel   = errors.New("a IA está indisponível no momento")
-	ErrConfiguracao   = errors.New("a chave ou o modelo da IA estão incorretos")
-	ErrTextoMuitoLong = errors.New("o texto é longo demais para uma correção")
-)
-
 // Resultado é a correção pronta para gravar.
 type Resultado struct {
-	Motor        string
 	Criterios    []string
 	Apontamentos []dominio.Apontamento
 	Comentario   string
 	Descartados  int
 }
 
-// Executar roda o motor e localiza os apontamentos no texto.
-func Executar(ctx context.Context, m Motor, texto string, criterios []string) (Resultado, error) {
+// Corrigir pede à IA os apontamentos do texto e localiza cada um.
+func (c *Corretor) Corrigir(ctx context.Context, texto string, criterios []string) (Resultado, error) {
 	if len([]rune(texto)) > MaxCaracteres {
-		return Resultado{}, ErrTextoMuitoLong
+		return Resultado{}, ia.ErrTextoMuitoLong
 	}
-	resp, err := m.Corrigir(ctx, texto, criterios)
-	if err != nil {
+	sistema, usuario := MontarPedido(texto, criterios)
+	var resp Resposta
+	if err := c.IA.GerarJSON(ctx, ia.Pedido{Nome: "correcao", Sistema: sistema, Usuario: usuario, Esquema: esquema(criterios)}, &resp); err != nil {
 		return Resultado{}, err
 	}
 	aps, desc := Localizar(texto, resp.Apontamentos, criterios)
 	return Resultado{
-		Motor:        m.Nome(),
 		Criterios:    append([]string(nil), criterios...),
 		Apontamentos: aps,
 		Comentario:   strings.TrimSpace(resp.ComentarioGeral),
@@ -115,13 +98,8 @@ func Localizar(texto string, brutos []Bruto, criterios []string) ([]dominio.Apon
 			continue
 		}
 		ini := -1
-		if b.temPos && b.posicao >= 0 && b.posicao+len(b.Trecho) <= len(texto) && texto[b.posicao:b.posicao+len(b.Trecho)] == b.Trecho {
-			ini = b.posicao
-		}
-		if ini < 0 {
-			if i := strings.Index(texto[cursor:], b.Trecho); i >= 0 {
-				ini = cursor + i
-			}
+		if i := strings.Index(texto[cursor:], b.Trecho); i >= 0 {
+			ini = cursor + i
 		}
 		if ini >= 0 && sobrepoe(ocupadas, ini, ini+len(b.Trecho)) {
 			ini = -1
@@ -166,4 +144,27 @@ func Localizar(texto string, brutos []Bruto, criterios []string) ([]dominio.Apon
 		})
 	}
 	return out, descartados
+}
+
+// MensagemProfessor traduz um erro de correção para o professor.
+func MensagemProfessor(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "A correção demorou demais e foi interrompida. Tente de novo."
+	case errors.Is(err, context.Canceled):
+		return "A correção foi interrompida. Tente de novo."
+	case errors.Is(err, ia.ErrTextoMuitoLong):
+		return "O texto é longo demais para uma correção. Divida em partes."
+	case errors.Is(err, ia.ErrRecusa):
+		return "A IA recusou este texto. Corrija manualmente."
+	case errors.Is(err, ia.ErrFormato):
+		return "A IA respondeu fora do formato esperado. Tente de novo."
+	case errors.Is(err, ia.ErrLimite):
+		return "Muitas correções seguidas. Aguarde um minuto e tente de novo."
+	case errors.Is(err, ia.ErrIndisponivel):
+		return "A IA está indisponível no momento. Tente de novo em instantes."
+	case errors.Is(err, ia.ErrConfiguracao):
+		return "A IA não aceitou o pedido. Verifique a chave e o modelo configurados no servidor."
+	}
+	return "A correção falhou. Tente de novo em instantes."
 }

@@ -15,9 +15,9 @@ import (
 	"corretor-textual/internal/api"
 	"corretor-textual/internal/auth"
 	"corretor-textual/internal/config"
-	"corretor-textual/internal/corretor"
 	"corretor-textual/internal/dominio"
 	"corretor-textual/internal/exemplos"
+	"corretor-textual/internal/ia"
 	"corretor-textual/internal/store"
 )
 
@@ -65,25 +65,19 @@ func executar(log *slog.Logger) error {
 		log.Info("textos de exemplo carregados", "criados", n)
 	}
 
-	var ia corretor.Motor
-	switch {
-	case cfg.IAAPIKey != "":
-		ia = &corretor.Compativel{
-			APIKey: cfg.IAAPIKey, Modelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
+	// Adaptador da IA. Para usar outro serviço, troque esta implementação de ia.Provedor.
+	var prov ia.Provedor
+	if cfg.IAAPIKey != "" {
+		prov = &ia.OpenAICompativel{
+			APIKey: cfg.IAAPIKey, NomeModelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
 			HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
 		}
-		log.Info("correção por IA ativa", "provedor", cfg.IABaseURL, "modelo", cfg.IAModelo)
-	case cfg.AnthropicAPIKey != "":
-		ia = &corretor.Anthropic{
-			APIKey: cfg.AnthropicAPIKey, Modelo: cfg.AnthropicModelo, BaseURL: cfg.AnthropicBaseURL,
-			Versao: cfg.AnthropicVersao, HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
-		}
-		log.Info("correção por IA ativa", "modelo", cfg.AnthropicModelo)
-	default:
-		log.Warn("IA_API_KEY e ANTHROPIC_API_KEY não definidas: só a correção simulada está disponível")
+		log.Info("correção por IA ativa", "servico", cfg.IABaseURL, "modelo", cfg.IAModelo)
+	} else {
+		log.Warn("IA_API_KEY não definida: a correção fica indisponível até configurar a chave")
 	}
 
-	srv := api.Novo(st, cfg, log, ia)
+	srv := api.Novo(st, cfg, log, prov)
 	httpSrv := &http.Server{
 		Addr:              cfg.Endereco,
 		Handler:           srv.Handler(),

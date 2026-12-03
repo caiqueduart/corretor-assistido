@@ -38,8 +38,7 @@ func (e ErrConflito) Error() string { return e.Motivo }
 var migracoes embed.FS
 
 type Store struct {
-	db  *sql.DB
-	now func() time.Time
+	db *sql.DB
 }
 
 // Abrir abre (ou cria) o banco e aplica as migrações pendentes.
@@ -54,7 +53,7 @@ func Abrir(caminho string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("abrir banco %s: %w", caminho, err)
 	}
-	s := &Store{db: db, now: time.Now}
+	s := &Store{db: db}
 	if err := s.migrar(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -100,7 +99,7 @@ func (s *Store) migrar(ctx context.Context) error {
 			tx.Rollback()
 			return fmt.Errorf("migração %s: %w", nome, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migracoes (versao, aplicada_em) VALUES (?, ?)`, versao, ms(s.now())); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migracoes (versao, aplicada_em) VALUES (?, ?)`, versao, ms(time.Now())); err != nil {
 			tx.Rollback()
 			return err
 		}
@@ -166,7 +165,7 @@ func (s *Store) CriarUsuario(ctx context.Context, u dominio.Usuario, senhaHash s
 	if u.ID == "" {
 		u.ID = NovoID()
 	}
-	u.CriadoEm = s.now().UTC()
+	u.CriadoEm = time.Now().UTC()
 	_, err := s.db.ExecContext(ctx, `INSERT INTO usuarios (id, nome, email, senha_hash, perfil, ativo, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		u.ID, u.Nome, strings.ToLower(u.Email), senhaHash, string(u.Perfil), b2i(u.Ativo), ms(u.CriadoEm))
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
@@ -275,7 +274,7 @@ func (s *Store) AtualizarUsuario(ctx context.Context, id string, a AlteracaoUsua
 
 func (s *Store) CriarSessao(ctx context.Context, tokenHash, usuarioID string, expira time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO sessoes (token_hash, usuario_id, criado_em, expira_em) VALUES (?, ?, ?, ?)`,
-		tokenHash, usuarioID, ms(s.now()), ms(expira))
+		tokenHash, usuarioID, ms(time.Now()), ms(expira))
 	return err
 }
 
@@ -283,7 +282,7 @@ func (s *Store) CriarSessao(ctx context.Context, tokenHash, usuarioID string, ex
 func (s *Store) BuscarSessao(ctx context.Context, tokenHash string) (dominio.Usuario, error) {
 	return scanUsuario(s.db.QueryRowContext(ctx, `SELECT u.id, u.nome, u.email, u.perfil, u.ativo, u.criado_em
 		FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
-		WHERE s.token_hash = ? AND s.expira_em > ? AND u.ativo = 1`, tokenHash, ms(s.now())))
+		WHERE s.token_hash = ? AND s.expira_em > ? AND u.ativo = 1`, tokenHash, ms(time.Now())))
 }
 
 func (s *Store) RemoverSessao(ctx context.Context, tokenHash string) error {
@@ -292,7 +291,7 @@ func (s *Store) RemoverSessao(ctx context.Context, tokenHash string) error {
 }
 
 func (s *Store) LimparSessoesExpiradas(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessoes WHERE expira_em <= ?`, ms(s.now()))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessoes WHERE expira_em <= ?`, ms(time.Now()))
 	return err
 }
 
@@ -307,7 +306,7 @@ func (s *Store) ObterConfiguracao(ctx context.Context) (dominio.Configuracao, er
 		Scan(&crit, &grupos, &c.LimiarVies, &c.ModalidadePadrao, &pesos, &atualizado, &por)
 	if errors.Is(err, sql.ErrNoRows) {
 		c = dominio.ConfiguracaoPadrao()
-		c.AtualizadoEm = s.now().UTC()
+		c.AtualizadoEm = time.Now().UTC()
 		return c, s.SalvarConfiguracao(ctx, c, nil)
 	}
 	if err != nil {
@@ -344,7 +343,7 @@ func (s *Store) SalvarConfiguracao(ctx context.Context, c dominio.Configuracao, 
 		ON CONFLICT(id) DO UPDATE SET criterios = excluded.criterios, grupos = excluded.grupos,
 		limiar_vies = excluded.limiar_vies, modalidade_padrao = excluded.modalidade_padrao, pesos_convencionais = excluded.pesos_convencionais,
 		atualizado_em = excluded.atualizado_em, atualizado_por = excluded.atualizado_por`,
-		string(crit), string(grupos), c.LimiarVies, c.ModalidadePadrao, string(pesos), ms(s.now()), nulo(por))
+		string(crit), string(grupos), c.LimiarVies, c.ModalidadePadrao, string(pesos), ms(time.Now()), nulo(por))
 	return err
 }
 
@@ -352,7 +351,7 @@ func (s *Store) SalvarConfiguracao(ctx context.Context, c dominio.Configuracao, 
 
 func (s *Store) Auditar(ctx context.Context, usuarioID *string, acao, entidade, entidadeID, detalhe string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO auditoria (usuario_id, acao, entidade, entidade_id, detalhe, criado_em) VALUES (?, ?, ?, ?, ?, ?)`,
-		nulo(usuarioID), acao, entidade, entidadeID, detalhe, ms(s.now()))
+		nulo(usuarioID), acao, entidade, entidadeID, detalhe, ms(time.Now()))
 	return err
 }
 
@@ -376,7 +375,3 @@ func (s *Store) ListarAuditoria(ctx context.Context, limite int) ([]dominio.Regi
 	}
 	return out, rows.Err()
 }
-
-// UsarRelogio troca a hora usada nas gravações. Serve para o comando de
-// demonstração (cmd/demo) criar um histórico com datas espalhadas.
-func (s *Store) UsarRelogio(agora func() time.Time) { s.now = agora }

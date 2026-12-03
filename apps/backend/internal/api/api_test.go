@@ -22,6 +22,7 @@ import (
 	"corretor-textual/internal/config"
 	"corretor-textual/internal/corretor"
 	"corretor-textual/internal/dominio"
+	"corretor-textual/internal/ia"
 	"corretor-textual/internal/store"
 )
 
@@ -30,22 +31,58 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// iaFalsa simula a Claude API: aponta "ja" e demora um pouco.
-type iaFalsa struct{ atraso time.Duration }
+// iaFalsa substitui o serviço de IA nos testes: aponta os trechos de regras que
+// aparecem no texto e dá a mesma nota a todos os itens da avaliação.
+type iaFalsa struct {
+	atraso time.Duration
+	regras []corretor.Bruto
+	err    error
+}
 
-func (iaFalsa) Nome() string { return "ia" }
+// novaIAFalsa aponta "ja", "pra" e "onibus".
+func novaIAFalsa() *iaFalsa {
+	return &iaFalsa{regras: []corretor.Bruto{
+		{Trecho: "ja", Sugestao: "já", Criterio: "Ortografia", Explicacao: "Leva acento."},
+		{Trecho: "pra", Sugestao: "para", Criterio: "Ortografia", Explicacao: "Forma da fala.", Variacao: true},
+		{Trecho: "onibus", Sugestao: "ônibus", Criterio: "Ortografia", Explicacao: "Proparoxítona leva acento."},
+	}}
+}
 
-func (f iaFalsa) Corrigir(ctx context.Context, texto string, criterios []string) (corretor.Resposta, error) {
+func (f *iaFalsa) Modelo() string { return "ia-falsa" }
+
+func (f *iaFalsa) GerarJSON(ctx context.Context, p ia.Pedido, destino any) error {
 	select {
 	case <-time.After(f.atraso):
 	case <-ctx.Done():
-		return corretor.Resposta{}, ctx.Err()
+		return ctx.Err()
 	}
-	r := corretor.Resposta{ComentarioGeral: "Bom texto."}
-	if strings.Contains(texto, "ja") {
-		r.Apontamentos = append(r.Apontamentos, corretor.Bruto{Trecho: "ja", Sugestao: "já", Criterio: "Ortografia", Explicacao: "Leva acento."})
+	if f.err != nil {
+		return f.err
 	}
-	return r, nil
+	var out any
+	switch p.Nome {
+	case "correcao":
+		r := corretor.Resposta{ComentarioGeral: "Bom texto.", Apontamentos: []corretor.Bruto{}}
+		for _, b := range f.regras {
+			if strings.Contains(p.Usuario, b.Trecho) {
+				r.Apontamentos = append(r.Apontamentos, b)
+			}
+		}
+		out = r
+	case "avaliacao":
+		// As chaves dos itens vêm do esquema pedido.
+		item := p.Esquema["properties"].(map[string]any)["notas"].(map[string]any)["items"].(map[string]any)
+		chaves := item["properties"].(map[string]any)["chave"].(map[string]any)["enum"].([]string)
+		var notas []corretor.NotaBruta
+		for _, ch := range chaves {
+			notas = append(notas, corretor.NotaBruta{Chave: ch, Nota: 120, Justificativa: "Justificativa.", Melhorar: "Ponto fraco.", Sugestao: "Sugestão."})
+		}
+		out = map[string]any{"notas": notas}
+	default:
+		return fmt.Errorf("pedido inesperado: %s", p.Nome)
+	}
+	b, _ := json.Marshal(out)
+	return json.Unmarshal(b, destino)
 }
 
 type cliente struct {
@@ -112,7 +149,7 @@ func exigir(t *testing.T, r resposta, status int, contexto string) {
 	}
 }
 
-func novoAmbiente(t *testing.T, ia corretor.Motor) (cliente, *store.Store) {
+func novoAmbiente(t *testing.T, prov ia.Provedor) (cliente, *store.Store) {
 	t.Helper()
 	st, err := store.Abrir(filepath.Join(t.TempDir(), "teste.db"))
 	if err != nil {
@@ -124,7 +161,7 @@ func novoAmbiente(t *testing.T, ia corretor.Motor) (cliente, *store.Store) {
 		t.Fatal(err)
 	}
 	cfg := config.Config{CorrecaoConcorrencia: 2, CorrecaoTimeout: 10 * time.Second, SessaoDuracao: time.Hour, MaxUploadMB: 2}
-	srv := Novo(st, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), ia)
+	srv := Novo(st, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), prov)
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() { hs.Close(); srv.Encerrar(context.Background()) })
 	return cliente{t: t, url: hs.URL}, st
@@ -145,7 +182,7 @@ func lista(v any) []any {
 }
 
 func TestFluxoCompleto(t *testing.T) {
-	c, _ := novoAmbiente(t, iaFalsa{atraso: 50 * time.Millisecond})
+	c, _ := novoAmbiente(t, &iaFalsa{atraso: 50 * time.Millisecond, regras: novaIAFalsa().regras})
 
 	exigir(t, c.chamar("GET", "/healthz", "", nil), 200, "saúde")
 	exigir(t, c.chamar("GET", "/api/textos", "", nil), 401, "sem login")
@@ -159,7 +196,7 @@ func TestFluxoCompleto(t *testing.T) {
 	if r.status != 429 {
 		t.Fatalf("depois de 5 erros o login devia ficar bloqueado: %d", r.status)
 	}
-	c2, _ := novoAmbiente(t, iaFalsa{atraso: 50 * time.Millisecond})
+	c2, _ := novoAmbiente(t, &iaFalsa{atraso: 50 * time.Millisecond, regras: novaIAFalsa().regras})
 	c = c2
 	admin := c.login("ADMIN@escola.test", "senha-do-admin")
 	if r := c.chamar("GET", "/api/me", admin, nil); r.corpo["perfil"] != "admin" {
@@ -228,11 +265,11 @@ func TestFluxoCompleto(t *testing.T) {
 		t.Fatalf("o nome do arquivo devia virar o código do estudante: %v", codigos)
 	}
 
-	// Correção simulada, aguardando o resultado.
-	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=true", prof, map[string]string{"motor": "simulado"})
-	exigir(t, r, 200, "corrigir simulado")
+	// Correção pela IA (falsa nos testes), aguardando o resultado.
+	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=true", prof, nil)
+	exigir(t, r, 200, "corrigir")
 	aps := lista(r.corpo["apontamentos"])
-	if r.corpo["status"] != "revisao" || len(aps) != 3 || r.corpo["motor"] != "simulado" {
+	if r.corpo["status"] != "revisao" || len(aps) != 3 || r.corpo["motor"] != "ia" {
 		t.Fatalf("correção: %s", r.bruto)
 	}
 	exigir(t, c.chamar("POST", "/api/textos/"+id+"/enviar", prof, nil), 409, "enviar com pendências")
@@ -371,7 +408,7 @@ func TestFluxoCompleto(t *testing.T) {
 }
 
 func TestUsuarioDesativadoPerdeAcesso(t *testing.T) {
-	c, _ := novoAmbiente(t, nil)
+	c, _ := novoAmbiente(t, novaIAFalsa())
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	r := c.chamar("POST", "/api/usuarios", admin, map[string]string{"nome": "Prof", "email": "p@escola.test", "senha": "senha-da-professora", "perfil": "professor"})
 	exigir(t, r, 201, "criar")
@@ -426,27 +463,18 @@ func TestIANaoConfigurada(t *testing.T) {
 	prof := novoProfessor(c, admin)
 	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui.", "consentimento": true})
 	id := r.corpo["id"].(string)
-	exigir(t, c.chamar("POST", "/api/textos/"+id+"/corrigir", prof, map[string]string{"motor": "ia"}), 422, "IA ausente")
 	r = c.chamar("POST", "/api/textos/"+id+"/corrigir?aguardar=1", prof, nil)
-	exigir(t, r, 200, "sem IA, usa o simulado")
-	if r.corpo["motor"] != "simulado" {
-		t.Fatalf("motor: %s", r.bruto)
+	exigir(t, r, 503, "IA ausente")
+	if r.erro() != "ia_nao_configurada" {
+		t.Fatalf("erro: %s", r.bruto)
 	}
 	if c.chamar("GET", "/api/config", admin, nil).corpo["ia_configurada"] != false {
 		t.Fatal("ia_configurada devia ser false")
 	}
 }
 
-// iaComErro devolve sempre o mesmo erro.
-type iaComErro struct{ err error }
-
-func (iaComErro) Nome() string { return "ia" }
-func (f iaComErro) Corrigir(context.Context, string, []string) (corretor.Resposta, error) {
-	return corretor.Resposta{}, f.err
-}
-
 func TestFalhaNaCorrecaoVoltaParaPendente(t *testing.T) {
-	c, _ := novoAmbiente(t, iaComErro{corretor.ErrLimite})
+	c, _ := novoAmbiente(t, &iaFalsa{err: ia.ErrLimite})
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui.", "consentimento": true})
@@ -458,19 +486,11 @@ func TestFalhaNaCorrecaoVoltaParaPendente(t *testing.T) {
 	}
 }
 
-// iaDupla aponta "ja" e "nos" (dois apontamentos), sem demora.
-type iaDupla struct{}
-
-func (iaDupla) Nome() string { return "ia" }
-func (iaDupla) Corrigir(context.Context, string, []string) (corretor.Resposta, error) {
-	return corretor.Resposta{Apontamentos: []corretor.Bruto{
+func TestListarCompletoEDecidirSoPendentes(t *testing.T) {
+	c, _ := novoAmbiente(t, &iaFalsa{regras: []corretor.Bruto{
 		{Trecho: "ja", Sugestao: "já", Criterio: "Ortografia", Explicacao: "Leva acento."},
 		{Trecho: "nos", Sugestao: "nós", Criterio: "Ortografia", Explicacao: "Leva acento."},
-	}}, nil
-}
-
-func TestListarCompletoEDecidirSoPendentes(t *testing.T) {
-	c, _ := novoAmbiente(t, iaDupla{})
+	}})
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 	r := c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026090001", "conteudo": "Eu ja fui e nos vamos.", "consentimento": true})
@@ -522,7 +542,7 @@ func TestListarCompletoEDecidirSoPendentes(t *testing.T) {
 }
 
 func TestPropostas(t *testing.T) {
-	c, _ := novoAmbiente(t, nil)
+	c, _ := novoAmbiente(t, novaIAFalsa())
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 
@@ -596,7 +616,7 @@ func TestPropostas(t *testing.T) {
 }
 
 func TestEnvioPeloAluno(t *testing.T) {
-	c, _ := novoAmbiente(t, nil)
+	c, _ := novoAmbiente(t, novaIAFalsa())
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 	cfg := c.chamar("GET", "/api/config", admin, nil).corpo["configuracao"].(map[string]any)
@@ -691,7 +711,7 @@ func TestEnvioPeloAluno(t *testing.T) {
 }
 
 func TestModalidades(t *testing.T) {
-	c, _ := novoAmbiente(t, nil)
+	c, _ := novoAmbiente(t, novaIAFalsa())
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 

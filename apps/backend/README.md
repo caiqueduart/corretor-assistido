@@ -14,11 +14,13 @@ SEED_EXEMPLOS=true go run ./cmd/server
 
 No primeiro início, o banco é criado em `./dados/corretor.db` junto com o administrador. Sem `ADMIN_SENHA`, uma senha é gerada e aparece **uma única vez** no log. `SEED_EXEMPLOS=true` carrega os 8 textos do roteiro de demonstração, os mesmos da interface.
 
-Sem `IA_API_KEY` nem `ANTHROPIC_API_KEY`, o servidor sobe só com a correção simulada (regras fixas), suficiente para demonstrar o fluxo.
+Sem `IA_API_KEY`, o servidor sobe e as demais telas funcionam, mas a correção responde `503 ia_nao_configurada`.
 
-### IA gratuita
+### IA
 
-A correção por IA usa por padrão o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. O motor (`internal/corretor/openai.go`) fala o formato de chat da OpenAI, então outros provedores funcionam trocando só `IA_BASE_URL` e `IA_MODELO` (exemplos no `.env.example`). Atenção à política de dados: no plano grátis do Gemini, o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula, turma ou perfil do aluno). O Groq é uma alternativa grátis que não usa os dados para treino. Se o provedor recusar o JSON Schema, o motor passa a pedir só JSON (o esquema segue nas instruções). O plano gratuito tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
+Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula, turma ou perfil do aluno). O plano tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
+
+**Trocar de IA.** O corretor só conhece a interface `ia.Provedor` (`internal/ia/ia.go`), que recebe as instruções, o texto e o JSON Schema da resposta e devolve o JSON preenchido. A implementação atual, `ia.OpenAICompativel` (`internal/ia/openai.go`), fala o formato de chat da OpenAI, então qualquer serviço compatível (Groq, OpenRouter, Ollama, a própria OpenAI) funciona trocando só `IA_BASE_URL` e `IA_MODELO`. Para um serviço com API própria, crie outra implementação de `ia.Provedor` e escolha-a em `cmd/server/main.go`. As instruções e os formatos de resposta ficam em `internal/corretor/prompts.go`.
 
 Com Docker:
 
@@ -38,9 +40,6 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `IA_API_KEY`                               | vazio                                           | Liga a correção por IA gratuita (prioridade)    |
 | `IA_BASE_URL`                              | Gemini (`…/v1beta/openai`)                      | Provedor no formato OpenAI                      |
 | `IA_MODELO`                                | `gemini-3.5-flash`                              | Modelo usado na correção                        |
-| `ANTHROPIC_API_KEY`                        | vazio                                           | Liga a correção pela Claude API (paga)          |
-| `ANTHROPIC_MODEL`                          | `claude-sonnet-5-5`                             | Modelo da Claude API                            |
-| `ANTHROPIC_VERSION`                        | `2026-10-21`                                    | Cabeçalho `anthropic-version`                   |
 | `CORRECAO_CONCORRENCIA`                    | `4`                                             | Correções simultâneas                           |
 | `CORRECAO_TIMEOUT`                         | `150s`                                          | Tempo máximo de uma correção                    |
 | `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | `admin@corretor.local`, gerada, `Administrador` | Primeiro administrador (só com o banco vazio)   |
@@ -124,7 +123,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST/DELETE /api/textos/exemplos`                | professor         | Carrega ou remove os textos de demonstração                                                              |
 | `GET /api/textos/{id}`                            | todos             | Texto com apontamentos                                                                                   |
 | `DELETE /api/textos/{id}`                         | professor         | Exclui o texto                                                                                           |
-| `POST /api/textos/{id}/corrigir`                  | professor         | `{motor: "ia" \| "simulado"}` opcional, `?aguardar=true` opcional                                        |
+| `POST /api/textos/{id}/corrigir`                  | professor         | Corrige com a IA; `?aguardar=true` opcional                                                              |
 | `PATCH /api/textos/{id}/apontamentos/{aid}`       | professor         | `{decisao: "aceita" \| "recusada" \| "editada" \| null, sugestao_final}`                                 |
 | `POST /api/textos/{id}/decisoes`                  | professor         | Aceita ou recusa toda a correção                                                                         |
 | `PUT /api/textos/{id}/comentario`                 | professor         | Comentário do professor para o estudante                                                                 |
@@ -158,11 +157,11 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 
 **Correção por IA.**
 
-- Usa a Messages API com saída estruturada (`output_config.format` com JSON Schema). O critério de cada apontamento fica restrito aos critérios ativos.
+- Pede a resposta em JSON Schema (`response_format`). Se o serviço recusar o esquema, passa a pedir só JSON, com o esquema nas instruções. O critério de cada apontamento fica restrito aos critérios ativos.
 - O texto do estudante vai delimitado, e as instruções mandam ignorar pedidos escritos dentro dele.
-- Erros temporários (429, 5xx, 529) são tentados de novo até 3 vezes.
+- Erros temporários (429, 5xx e JSON fora do esquema) são tentados de novo até 3 vezes.
 - Cada apontamento é localizado no texto pelo trecho exato. Os que não correspondem a nenhum trecho são descartados e contados em `descartados`.
-- Depois dos apontamentos, uma segunda chamada sugere as notas da modalidade (ENEM ou convencional), com justificativa, pontos a melhorar e sugestão por item. Sem a chave da API, o motor simulado estima as notas com regras simples (parágrafos, conectivos, desvios a cada 100 palavras, elementos da proposta de intervenção).
+- Depois dos apontamentos, uma segunda chamada sugere as notas da modalidade (ENEM ou convencional), com justificativa, pontos a melhorar e sugestão por item.
 
 **Métricas.**
 
@@ -172,17 +171,13 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 
 **Banco.** SQLite com WAL atende bem a escala da POC (algumas turmas). As consultas estão isoladas em `internal/store`, então trocar por PostgreSQL afeta só o driver, os parâmetros e as migrações.
 
-## Base de demonstração
-
-`go run ./cmd/demo -recriar` cria `dados/demo.db` com conteúdo fictício: usuários (admin, três professores e um desativado), 30 alunos identificados por matrícula (9º ano na correção convencional; 3ª série A e B no modelo ENEM), 8 propostas (aberta perto do prazo, vencida, encerrada e sem redações), redações completas montadas por parágrafos conforme o nível de cada aluno (uma passa da linha 30), reescritas, notas da IA e do professor, mais de 50 redações em todas as situações (inclusive com falha de correção e enviadas pelo aluno), decisões que geram alerta de viés em dois perfis, códigos de acesso (`DEMO-0001` a `DEMO-0003` conhecidos) e histórico das últimas semanas. Também grava em `dados/` a lista de chamada fictícia e os códigos de todos os alunos. Suba com `DB_PATH=dados/demo.db go run ./cmd/server`.
-
 ## Estrutura
 
 ```
 cmd/server          ponto de entrada, administrador inicial e encerramento gracioso
-cmd/demo            recria a base de demonstração (conteúdo fictício)
 internal/api        rotas HTTP, autenticação por perfil, correção em segundo plano, OpenAPI e Swagger UI (docs/)
-internal/corretor   motores de IA (formato OpenAI e Claude API), motor simulado e localização dos trechos
+internal/corretor   correção e notas: instruções para a IA (prompts.go), localização dos trechos e escala das notas
+internal/ia         adaptador da IA (interface Provedor) e a implementação no formato OpenAI (Gemini)
 internal/extracao   leitura de PDF, DOCX e TXT
 internal/metricas   discordância, equidade e ganho entre versões
 internal/store      SQLite, migrações e consultas
@@ -193,4 +188,4 @@ internal/exemplos   os 8 textos do roteiro de demonstração
 
 - PDFs digitalizados (imagem) são recusados com uma mensagem pedindo OCR. Redações manuscritas exigiriam reconhecimento de escrita.
 - O login é por e-mail e senha. Login institucional (Google Workspace, gov.br) depende de decisão dos stakeholders.
-- A interface Angular (`apps/frontend`) usa esta API em todas as telas. A correção espera o resultado (`?aguardar=true`); acompanhar o status em segundo plano fica para quando a IA real estiver ligada.
+- A interface Angular (`apps/frontend`) usa esta API em todas as telas. A correção espera o resultado (`?aguardar=true`); acompanhar o status em segundo plano fica como próximo passo.

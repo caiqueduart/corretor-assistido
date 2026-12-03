@@ -161,7 +161,6 @@ jobs:
                   IA_API_KEY: ${{ secrets.IA_API_KEY }}
                   IA_BASE_URL: ${{ vars.IA_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai' }}
                   IA_MODELO: ${{ vars.IA_MODELO || 'gemini-3.5-flash' }}
-                  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
                   GRAFANA_SENHA: ${{ secrets.GRAFANA_SENHA }}
                   GRAFANA_ANONIMO: ${{ vars.GRAFANA_ANONIMO || 'false' }}
                   SEED_EXEMPLOS: ${{ vars.SEED_EXEMPLOS || 'true' }}
@@ -178,7 +177,6 @@ jobs:
                     echo "IA_API_KEY=$IA_API_KEY"
                     echo "IA_BASE_URL=$IA_BASE_URL"
                     echo "IA_MODELO=$IA_MODELO"
-                    echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
                     echo "SEED_EXEMPLOS=$SEED_EXEMPLOS"
                     echo "GRAFANA_SENHA=$GRAFANA_SENHA"
                     echo "GRAFANA_ANONIMO=$GRAFANA_ANONIMO"

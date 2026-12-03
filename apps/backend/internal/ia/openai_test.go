@@ -1,4 +1,4 @@
-package corretor
+package ia
 
 import (
 	"context"
@@ -10,9 +10,19 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"corretor-textual/internal/dominio"
 )
+
+var pedidoTeste = Pedido{
+	Nome:    "teste",
+	Sistema: "Instruções.",
+	Usuario: "<texto_do_estudante>Texto.</texto_do_estudante>",
+	Esquema: map[string]any{
+		"type":                 "object",
+		"properties":           map[string]any{"ok": map[string]any{"type": "boolean"}},
+		"required":             []string{"ok"},
+		"additionalProperties": false,
+	},
+}
 
 func respostaChatJSON(conteudo, fim string) string {
 	b, _ := json.Marshal(map[string]any{
@@ -24,7 +34,7 @@ func respostaChatJSON(conteudo, fim string) string {
 	return string(b)
 }
 
-func TestCompativelMontaPedidoELeResposta(t *testing.T) {
+func TestMontaPedidoELeResposta(t *testing.T) {
 	var pedido map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/chat/completions" {
@@ -35,21 +45,20 @@ func TestCompativelMontaPedidoELeResposta(t *testing.T) {
 		}
 		corpo, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(corpo, &pedido)
-		// resposta com cerca de código, como alguns modelos abertos devolvem
-		conteudo := "```json\n{\"apontamentos\":[{\"trecho\":\"nós vai\",\"sugestao\":\"nós vamos\",\"criterio\":\"concordância\",\"explicacao\":\"x\",\"variacao\":true}],\"comentario_geral\":\"Bom texto.\"}\n```"
-		_, _ = io.WriteString(w, respostaChatJSON(conteudo, "stop"))
+		// resposta com cerca de código, como alguns modelos devolvem
+		_, _ = io.WriteString(w, respostaChatJSON("```json\n{\"ok\":true}\n```", "stop"))
 	}))
 	defer srv.Close()
 
-	c := &Compativel{APIKey: "chave-teste", Modelo: "openai/gpt-oss-120b", BaseURL: srv.URL, HTTP: srv.Client()}
-	res, err := Executar(context.Background(), c, "Amanhã nós vai na feira.", []string{"concordância"})
-	if err != nil {
+	c := &OpenAICompativel{APIKey: "chave-teste", NomeModelo: "gemini-teste", BaseURL: srv.URL, HTTP: srv.Client()}
+	var out struct{ Ok bool }
+	if err := c.GerarJSON(context.Background(), pedidoTeste, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Apontamentos) != 1 || res.Apontamentos[0].Sugestao != "nós vamos" || res.Comentario != "Bom texto." {
-		t.Fatalf("resultado inesperado: %+v", res)
+	if !out.Ok {
+		t.Fatal("resposta não decodificada")
 	}
-	if pedido["model"] != "openai/gpt-oss-120b" {
+	if pedido["model"] != "gemini-teste" {
 		t.Errorf("model = %v", pedido["model"])
 	}
 	rf, _ := pedido["response_format"].(map[string]any)
@@ -60,28 +69,15 @@ func TestCompativelMontaPedidoELeResposta(t *testing.T) {
 	if len(msgs) != 2 {
 		t.Fatalf("mensagens = %d", len(msgs))
 	}
-	sis := msgs[0].(map[string]any)["content"].(string)
-	if !strings.Contains(sis, "JSON Schema") {
+	if sis := msgs[0].(map[string]any)["content"].(string); !strings.Contains(sis, "JSON Schema") {
 		t.Error("instruções sem o esquema JSON")
 	}
-}
-
-func TestCompativelAvalia(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, respostaChatJSON(`{"notas":[{"chave":"c1","nota":7,"justificativa":"j","melhorar":"m","sugestao":"s"}]}`, "stop"))
-	}))
-	defer srv.Close()
-	c := &Compativel{Modelo: "m", BaseURL: srv.URL, HTTP: srv.Client()}
-	notas, err := c.Avaliar(context.Background(), PedidoAvaliacao{
-		Modalidade: dominio.ModalidadeConvencional, Texto: "Texto.",
-		Itens: []dominio.ItemAvaliacao{{Chave: "c1", Titulo: "Item"}},
-	})
-	if err != nil || len(notas) != 1 || notas[0].Nota != 7 {
-		t.Fatalf("notas = %+v, err = %v", notas, err)
+	if usu := msgs[1].(map[string]any)["content"].(string); usu != pedidoTeste.Usuario {
+		t.Errorf("mensagem do usuário = %q", usu)
 	}
 }
 
-func TestCompativelErros(t *testing.T) {
+func TestErros(t *testing.T) {
 	casos := []struct {
 		nome     string
 		status   int
@@ -93,9 +89,11 @@ func TestCompativelErros(t *testing.T) {
 		{"indisponivel", 503, `{"error":{"message":"over capacity"}}`, ErrIndisponivel, 2},
 		{"esquema", 400, `{"error":{"message":"Generated JSON does not match the expected schema.","code":"json_validate_failed"}}`, ErrFormato, 2},
 		{"chave", 401, `{"error":{"message":"Invalid API Key"}}`, ErrConfiguracao, 1},
+		// 400 genérico: tenta uma vez com o esquema e outra só com JSON
 		{"gemini", 400, `[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]`, ErrConfiguracao, 2},
+		{"longo", 400, `{"error":{"message":"maximum context length exceeded"}}`, ErrTextoMuitoLong, 1},
 		{"recusa", 200, respostaChatJSON("{}", "content_filter"), ErrRecusa, 1},
-		{"cortada", 200, respostaChatJSON(`{"apont`, "length"), ErrFormato, 1},
+		{"cortada", 200, respostaChatJSON(`{"o`, "length"), ErrFormato, 1},
 	}
 	for _, tc := range casos {
 		t.Run(tc.nome, func(t *testing.T) {
@@ -107,8 +105,9 @@ func TestCompativelErros(t *testing.T) {
 				_, _ = io.WriteString(w, tc.corpo)
 			}))
 			defer srv.Close()
-			c := &Compativel{APIKey: "k", Modelo: "m", BaseURL: srv.URL, HTTP: srv.Client(), Tentativas: 2}
-			_, err := c.Corrigir(context.Background(), "texto", []string{"ortografia"})
+			c := &OpenAICompativel{APIKey: "k", NomeModelo: "m", BaseURL: srv.URL, HTTP: srv.Client(), Tentativas: 2}
+			var out map[string]any
+			err := c.GerarJSON(context.Background(), pedidoTeste, &out)
 			if !errors.Is(err, tc.esperado) {
 				t.Fatalf("erro = %v, esperado %v", err, tc.esperado)
 			}
@@ -119,19 +118,7 @@ func TestCompativelErros(t *testing.T) {
 	}
 }
 
-func TestExtrairJSON(t *testing.T) {
-	for entrada, saida := range map[string]string{
-		`{"a":1}`:                        `{"a":1}`,
-		"```json\n{\"a\":1}\n```":        `{"a":1}`,
-		"Aqui está:\n{\"a\":1}\nPronto.": `{"a":1}`,
-	} {
-		if got := extrairJSON(entrada); got != saida {
-			t.Errorf("extrairJSON(%q) = %q", entrada, got)
-		}
-	}
-}
-
-func TestCompativelSemEsquemaQuandoProvedorRecusa(t *testing.T) {
+func TestSemEsquemaQuandoServicoRecusa(t *testing.T) {
 	var formatos []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var p struct {
@@ -147,16 +134,29 @@ func TestCompativelSemEsquemaQuandoProvedorRecusa(t *testing.T) {
 			_, _ = io.WriteString(w, `[{"error":{"code":400,"message":"Invalid JSON payload received.","status":"INVALID_ARGUMENT"}}]`)
 			return
 		}
-		_, _ = io.WriteString(w, respostaChatJSON(`{"apontamentos":[],"comentario_geral":"Ok."}`, "stop"))
+		_, _ = io.WriteString(w, respostaChatJSON(`{"ok":true}`, "stop"))
 	}))
 	defer srv.Close()
-	c := &Compativel{APIKey: "k", Modelo: "gemini-3.5-flash", BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &OpenAICompativel{APIKey: "k", NomeModelo: "m", BaseURL: srv.URL, HTTP: srv.Client()}
 	for i := 0; i < 2; i++ {
-		if _, err := c.Corrigir(context.Background(), "texto", []string{"ortografia"}); err != nil {
+		var out map[string]any
+		if err := c.GerarJSON(context.Background(), pedidoTeste, &out); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if strings.Join(formatos, ",") != "json_schema,json_object,json_object" {
 		t.Fatalf("formatos = %v", formatos)
+	}
+}
+
+func TestExtrairJSON(t *testing.T) {
+	for entrada, saida := range map[string]string{
+		`{"a":1}`:                        `{"a":1}`,
+		"```json\n{\"a\":1}\n```":        `{"a":1}`,
+		"Aqui está:\n{\"a\":1}\nPronto.": `{"a":1}`,
+	} {
+		if got := extrairJSON(entrada); got != saida {
+			t.Errorf("extrairJSON(%q) = %q", entrada, got)
+		}
 	}
 }

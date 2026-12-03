@@ -1,4 +1,4 @@
-package corretor
+package ia
 
 import (
 	"bytes"
@@ -13,51 +13,36 @@ import (
 	"time"
 )
 
-// Compativel é o motor de correção que fala o formato de chat da OpenAI
-// (POST {BaseURL}/chat/completions), aceito pela maioria dos provedores:
-// Google Gemini (padrão, plano gratuito), Groq, OpenRouter e Ollama.
-// Trocar de provedor é só mudar BaseURL, Modelo e APIKey.
-//
-// Como na Claude API, só o texto, o tema e os critérios vão ao provedor:
-// matrícula, turma e perfil do estudante nunca saem do servidor.
-type Compativel struct {
+// OpenAICompativel fala o formato de chat da OpenAI (POST {BaseURL}/chat/completions),
+// aceito pela maioria dos serviços de IA. O padrão do projeto é o Google Gemini no
+// plano gratuito; Groq, OpenRouter, Ollama ou a própria OpenAI funcionam trocando
+// BaseURL, Modelo e APIKey.
+type OpenAICompativel struct {
 	APIKey     string
-	Modelo     string
+	NomeModelo string // ex.: gemini-3.5-flash
 	BaseURL    string // ex.: https://generativelanguage.googleapis.com/v1beta/openai
 	MaxTokens  int
 	HTTP       *http.Client
 	Tentativas int // tentativas em erros temporários (padrão 3)
 
-	// semEsquema fica ligado quando o provedor recusou o JSON Schema em response_format;
+	// semEsquema fica ligado quando o serviço recusou o JSON Schema em response_format;
 	// a partir daí o pedido usa {"type":"json_object"} e o esquema segue só nas instruções.
 	semEsquema atomic.Bool
 }
 
 // errPedidoInvalido marca um HTTP 400 que não se encaixa nos outros casos.
-var errPedidoInvalido = errors.New("pedido recusado pelo provedor")
+var errPedidoInvalido = errors.New("pedido recusado pelo serviço de IA")
 
-func (c *Compativel) Nome() string { return "ia" }
+func (c *OpenAICompativel) Modelo() string { return c.NomeModelo }
 
-func (c *Compativel) Corrigir(ctx context.Context, texto string, criterios []string) (Resposta, error) {
-	sistema, usuario := MontarPedido(texto, criterios)
-	var out Resposta
-	return out, c.chamar(ctx, "correcao", sistema, usuario, esquema(criterios), &out)
-}
-
-func (c *Compativel) Avaliar(ctx context.Context, p PedidoAvaliacao) ([]NotaBruta, error) {
-	sistema, usuario := MontarPedidoAvaliacao(p)
-	var out struct {
-		Notas []NotaBruta `json:"notas"`
-	}
-	if err := c.chamar(ctx, "avaliacao", sistema, usuario, esquemaAvaliacao(p), &out); err != nil {
-		return nil, err
-	}
-	return out.Notas, nil
+type mensagemChat struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
 }
 
 type pedidoChat struct {
 	Model          string         `json:"model"`
-	Messages       []mensagemAPI  `json:"messages"`
+	Messages       []mensagemChat `json:"messages"`
 	MaxTokens      int            `json:"max_tokens"`
 	Temperature    float64        `json:"temperature"`
 	ResponseFormat map[string]any `json:"response_format"`
@@ -81,7 +66,9 @@ type erroChat struct {
 	} `json:"error"`
 }
 
-func (c *Compativel) chamar(ctx context.Context, nome, sistema, usuario string, schema map[string]any, destino any) error {
+// GerarJSON implementa Provedor.
+func (c *OpenAICompativel) GerarJSON(ctx context.Context, p Pedido, destino any) error {
+	nome, sistema, usuario, schema := p.Nome, p.Sistema, p.Usuario, p.Esquema
 	maxTok := c.MaxTokens
 	if maxTok <= 0 {
 		maxTok = 8000
@@ -95,8 +82,8 @@ func (c *Compativel) chamar(ctx context.Context, nome, sistema, usuario string, 
 	sistema += "\n\nResponda SOMENTE com um objeto JSON válido que siga este JSON Schema, sem texto antes ou depois:\n" + string(esq)
 	montar := func(formato map[string]any) ([]byte, error) {
 		return json.Marshal(pedidoChat{
-			Model: c.Modelo,
-			Messages: []mensagemAPI{
+			Model: c.NomeModelo,
+			Messages: []mensagemChat{
 				{Role: "system", Content: sistema},
 				{Role: "user", Content: usuario},
 			},
@@ -132,8 +119,8 @@ func (c *Compativel) chamar(ctx context.Context, nome, sistema, usuario string, 
 	return nil
 }
 
-// enviar faz uma chamada e devolve o JSON da resposta (mesma convenção de espera de Anthropic.enviar).
-func (c *Compativel) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
+// enviar faz uma chamada e devolve o JSON da resposta (convenção de espera de repetir).
+func (c *OpenAICompativel) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/chat/completions", bytes.NewReader(corpo))
 	if err != nil {
 		return "", -1, err
@@ -224,7 +211,7 @@ func mensagemErroChat(status int, dados []byte) string {
 }
 
 // extrairJSON tira cercas de código (```json ... ```) e texto em volta do objeto JSON,
-// comuns em modelos abertos mesmo com response_format.
+// comuns em alguns modelos mesmo com response_format.
 func extrairJSON(s string) string {
 	s = strings.TrimSpace(s)
 	if strings.HasPrefix(s, "```") {

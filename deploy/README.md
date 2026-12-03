@@ -41,7 +41,7 @@ Preços on-demand em `us-east-1` (Norte da Virgínia), a região mais barata:
 
 Com US$ 100 de crédito, dá uns 4 meses ligado direto. Com `t3.micro` (1 GB, mais apertado para o Grafana) cai para ≈ US$ 13/mês. A stack cria também um **alerta de custo** que manda e-mail quando o gasto do mês passa de 80% do limite (US$ 25 por padrão) ou quando a previsão passa do limite.
 
-> A correção por IA usa o plano gratuito do Google Gemini (`IA_API_KEY`, sem custo e sem cartão; a chave sai em https://aistudio.google.com/apikey). Sem chave nenhuma, o sistema usa o motor simulado, que basta para a apresentação. A Claude API (`ANTHROPIC_API_KEY`) continua disponível, mas é paga à parte.
+> A correção por IA usa o plano gratuito do Google Gemini (`IA_API_KEY`, sem custo e sem cartão; a chave sai em https://aistudio.google.com/apikey). Sem a chave, o sistema sobe, mas a correção fica indisponível.
 
 ## Passo a passo (uma vez só)
 
@@ -72,8 +72,7 @@ Aba **Secrets** (valores escondidos):
 | `EC2_SSH_KEY` | conteúdo inteiro do `corretor-deploy.pem` (abra no bloco de notas e cole, incluindo as linhas `-----BEGIN` e `-----END`) |
 | `ADMIN_SENHA` | senha do administrador do sistema (10+ caracteres) |
 | `GRAFANA_SENHA` | senha do usuário `admin` do Grafana |
-| `IA_API_KEY` | opcional, chave grátis do Gemini (AI Studio); liga a correção por IA |
-| `ANTHROPIC_API_KEY` | opcional, Claude API (paga); só vale sem `IA_API_KEY` |
+| `IA_API_KEY` | chave grátis do Gemini (AI Studio); sem ela a correção fica indisponível |
 
 Aba **Variables**:
 

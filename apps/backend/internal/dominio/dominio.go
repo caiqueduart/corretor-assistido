@@ -49,11 +49,8 @@ func (d Decisao) Valida() bool {
 	return d == DecisaoAceita || d == DecisaoRecusada || d == DecisaoEditada
 }
 
-// Motores de correção.
-const (
-	MotorIA       = "ia"
-	MotorSimulado = "simulado"
-)
+// MotorIA é o valor gravado no campo motor de uma correção (toda correção é feita pela IA).
+const MotorIA = "ia"
 
 // GrupoNaoInformado é o perfil sociolinguístico padrão e não pode ser removido.
 const GrupoNaoInformado = "Não informado"

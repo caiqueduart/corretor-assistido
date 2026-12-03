@@ -13,7 +13,7 @@
     { "name": "Usuários" },
     { "name": "Auditoria" },
     { "name": "Textos", "description": "Criação, importação e consulta das produções textuais." },
-    { "name": "Correção e revisão", "description": "Correção (IA ou simulada), decisões do professor e envio da devolutiva." },
+    { "name": "Correção e revisão", "description": "Correção pela IA, decisões do professor e envio da devolutiva." },
     { "name": "Propostas", "description": "Propostas de redação: tema e orientações que agrupam as redações de uma atividade." },
     { "name": "Códigos de acesso", "description": "O professor gera um código por aluno para o envio sem conta." },
     { "name": "Aluno", "description": "Rotas públicas do aluno, autenticadas só pelo código de acesso (sem login). Limite de 10 códigos errados por IP a cada 15 minutos." },
@@ -441,29 +441,14 @@
         "parameters": [
           { "name": "aguardar", "in": "query", "schema": { "type": "boolean", "default": false }, "description": "Aceita também `1`, `on`, `sim`, `s`." }
         ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "motor": { "type": "string", "enum": ["ia", "simulado"], "description": "Sem motor, usa a IA quando configurada e o simulado caso contrário." }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": { "description": "Com `aguardar=true`: texto depois da correção.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Texto" } } } },
           "202": { "description": "Correção agendada. Texto com status `corrigindo`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Texto" } } } },
-          "400": { "description": "`json_invalido` ou `motor_invalido`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
           "401": { "$ref": "#/components/responses/NaoAutenticado" },
           "403": { "$ref": "#/components/responses/SemPermissao" },
           "404": { "$ref": "#/components/responses/NaoEncontrado" },
           "409": { "description": "`estado_invalido`: correção já em andamento ou devolutiva já enviada.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "422": { "description": "`ia_nao_configurada`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
+          "503": { "description": "`ia_nao_configurada`: o servidor está sem `IA_API_KEY`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
         }
       }
     },
@@ -1092,7 +1077,7 @@
           "titulo": { "type": "string" },
           "peso": { "type": "integer", "description": "Peso na média da correção convencional." },
           "nota_maxima": { "type": "integer", "enum": [10, 200] },
-          "nota_ia": { "type": "integer", "description": "Sugestão da IA (ou das regras do motor simulado)." },
+          "nota_ia": { "type": "integer", "description": "Sugestão da IA." },
           "justificativa": { "type": "string" },
           "melhorar": { "type": "string", "description": "Erros e pontos a melhorar no item." },
           "sugestao": { "type": "string", "description": "Sugestão de melhoria para o estudante." },
@@ -1118,7 +1103,7 @@
           "status": { "$ref": "#/components/schemas/Status" },
           "consentimento": { "type": "boolean" },
           "exemplo": { "type": "boolean", "description": "Texto do roteiro de demonstração." },
-          "motor": { "type": "string", "description": "`ia`, `simulado` ou vazio antes da correção." },
+          "motor": { "type": "string", "description": "`ia` depois da correção; vazio antes." },
           "criterios_usados": { "type": "array", "nullable": true, "items": { "type": "string" } },
           "comentario_ia": { "type": "string" },
           "comentario_professor": { "type": "string" },

@@ -27,7 +27,7 @@ func (s *Servidor) obterConfig(w http.ResponseWriter, r *http.Request, u dominio
 		"criterios_disponiveis":   dominio.CriteriosDisponiveis,
 		"competencias_enem":       dominio.CompetenciasEnem,
 		"criterios_convencionais": dominio.CriteriosConvencionais,
-		"ia_configurada":          s.ia != nil,
+		"ia_configurada":          s.corretor != nil,
 	})
 }
 

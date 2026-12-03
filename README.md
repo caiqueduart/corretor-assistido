@@ -21,18 +21,6 @@ corretor-assistido/
 - Node.js 22 ou superior e npm 11 (front-end)
 - Go 1.24 ou superior e um compilador C (back-end; o driver do SQLite usa cgo). Alternativa: Docker.
 
-## Demonstração rápida
-
-Para apresentar o sistema com dados fictícios (5 propostas, 30 alunos, mais de 50 redações em todas as situações, decisões, alerta de viés e histórico):
-
-```bash
-cd apps/backend
-go run ./cmd/demo -recriar               # cria dados/demo.db (pode rodar de novo para recomeçar)
-DB_PATH=dados/demo.db go run ./cmd/server
-```
-
-E, em outro terminal, `npm start` na raiz. O comando mostra as contas (admin e professores) e os códigos da Área do aluno (`DEMO-0001` a `DEMO-0003`, em http://localhost:4200/aluno). Em `dados/` ficam também a lista de chamada fictícia (importe em **Alunos › Importar cópia** para ver nomes ao lado das matrículas) e todos os códigos dos alunos.
-
 ## Como rodar
 
 Com o Docker Desktop instalado, um comando na raiz sobe tudo:
@@ -94,7 +82,7 @@ Perfis (os mesmos da POC): o **administrador** cadastra professores e outros usu
 
 - O token de acesso fica no `localStorage` até expirar (`SESSAO_DURACAO`, 12h por padrão). Uma resposta 401 encerra a sessão e volta ao login.
 - A configuração do admin (critérios, perfis sociolinguísticos e limiar de viés) vale na importação.
-- A correção espera o resultado (`?aguardar=true`). Sem `IA_API_KEY` (IA gratuita, Gemini) nem `ANTHROPIC_API_KEY`, o back-end usa o motor simulado.
+- A correção é feita pela IA (Gemini, `IA_API_KEY`) e a tela espera o resultado (`?aguardar=true`). Sem a chave, a correção fica indisponível e o topo da tela mostra "Sem IA".
 - Com o banco vazio, a tela de Redações oferece "Carregar textos de exemplo".
 - Propostas organizam as redações por atividade: a importação pode escolher a proposta (turma e título vêm dela), e a fila, as métricas e o CSV filtram por proposta. Proposta encerrada não recebe redações novas.
 - Alunos são identificados pela **matrícula** (4 a 20 letras e números, com ao menos um número). O nome real é opcional e fica só no navegador do professor (lista de chamada local), nunca no servidor nem na IA.

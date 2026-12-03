@@ -361,29 +361,8 @@ func (s *Servidor) excluirTexto(w http.ResponseWriter, r *http.Request, u domini
 // ---------- correção ----------
 
 func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
-	var in struct {
-		Motor string `json:"motor"`
-	}
-	if !lerJSONOpcional(w, r, &in) {
-		return
-	}
-	var m corretor.Motor
-	switch in.Motor {
-	case "":
-		m = s.ia
-		if m == nil {
-			m = s.simulado
-		}
-	case dominio.MotorIA:
-		if s.ia == nil {
-			falha(w, http.StatusUnprocessableEntity, "ia_nao_configurada", "A correção por IA não está configurada neste servidor. Use o motor \"simulado\" ou configure IA_API_KEY (ou ANTHROPIC_API_KEY).")
-			return
-		}
-		m = s.ia
-	case dominio.MotorSimulado:
-		m = s.simulado
-	default:
-		falha(w, http.StatusBadRequest, "motor_invalido", "Use motor \"ia\" ou \"simulado\".")
+	if s.corretor == nil {
+		falha(w, http.StatusServiceUnavailable, "ia_nao_configurada", "A IA de correção não está configurada neste servidor. Defina IA_API_KEY.")
 		return
 	}
 	cfg, err := s.st.ObterConfiguracao(r.Context())
@@ -407,7 +386,7 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		}
 		tema = p.Tema
 	}
-	pronto := s.agendarCorrecao(t, m, cfg, tema, u)
+	pronto := s.agendarCorrecao(t, cfg, tema, u)
 	if !valorBool(r.URL.Query().Get("aguardar")) {
 		escrever(w, http.StatusAccepted, t)
 		return
@@ -428,7 +407,8 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 // agendarCorrecao roda a correção em segundo plano, respeitando o limite de
 // correções simultâneas. O canal devolvido fecha quando ela termina.
 // Além dos apontamentos, sugere as notas por item da modalidade do texto.
-func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg dominio.Configuracao, tema string, u dominio.Usuario) <-chan struct{} {
+func (s *Servidor) agendarCorrecao(t dominio.Texto, cfg dominio.Configuracao, tema string, u dominio.Usuario) <-chan struct{} {
+	modelo := s.corretor.IA.Modelo()
 	criterios := cfg.Criterios
 	pronto := make(chan struct{})
 	s.jobs.Add(1)
@@ -461,31 +441,31 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg domini
 		ctx, cancel := context.WithTimeout(s.ctx, s.cfg.CorrecaoTimeout)
 		defer cancel()
 		inicio := time.Now()
-		res, err := corretor.Executar(ctx, m, t.Conteudo, criterios)
+		res, err := s.corretor.Corrigir(ctx, t.Conteudo, criterios)
 		dur := time.Since(inicio).Round(time.Millisecond)
 		if err != nil {
-			s.obs.Correcao(m.Nome(), false, time.Since(inicio))
-			s.log.Warn("correção falhou", "texto", t.ID, "motor", m.Nome(), "duracao", dur.String(), "erro", err)
+			s.obs.Correcao(modelo, false, time.Since(inicio))
+			s.log.Warn("correção falhou", "texto", t.ID, "modelo", modelo, "duracao", dur.String(), "erro", err)
 			falhar(corretor.MensagemProfessor(err))
 			return
 		}
 		pedido := corretor.PedidoAvaliacao{
 			Modalidade: t.Modalidade, Texto: t.Conteudo, Tema: tema,
-			Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais), Desvios: len(res.Apontamentos),
+			Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais),
 		}
-		notas, err := corretor.Avaliar(ctx, m, pedido, cfg.PesosConvencionais)
+		notas, err := s.corretor.Avaliar(ctx, pedido, cfg.PesosConvencionais)
 		if err != nil {
-			s.obs.Correcao(m.Nome(), false, time.Since(inicio))
-			s.log.Warn("avaliação falhou", "texto", t.ID, "motor", m.Nome(), "modalidade", t.Modalidade, "erro", err)
+			s.obs.Correcao(modelo, false, time.Since(inicio))
+			s.log.Warn("avaliação falhou", "texto", t.ID, "modelo", modelo, "modalidade", t.Modalidade, "erro", err)
 			falhar(corretor.MensagemProfessor(err))
 			return
 		}
-		s.obs.Correcao(m.Nome(), true, time.Since(inicio))
+		s.obs.Correcao(modelo, true, time.Since(inicio))
 		dur = time.Since(inicio).Round(time.Millisecond)
 		ctxS, cancelS := bg()
 		defer cancelS()
 		err = s.st.SalvarCorrecao(ctxS, t.ID, store.ResultadoCorrecao{
-			Motor: res.Motor, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
+			Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
 			Comentario: res.Comentario, Descartados: res.Descartados, Notas: notas,
 		})
 		if errors.Is(err, store.ErrNaoEncontrado) {
@@ -497,9 +477,9 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, m corretor.Motor, cfg domini
 			falhar("A correção terminou, mas não foi possível gravá-la. Tente de novo.")
 			return
 		}
-		s.log.Info("correção concluída", "texto", t.ID, "motor", res.Motor, "apontamentos", len(res.Apontamentos), "descartados", res.Descartados, "duracao", dur.String())
+		s.log.Info("correção concluída", "texto", t.ID, "modelo", modelo, "apontamentos", len(res.Apontamentos), "descartados", res.Descartados, "duracao", dur.String())
 		if err := s.st.Auditar(ctxS, &u.ID, "corrigir", "texto", t.ID,
-			fmt.Sprintf("motor=%s apontamentos=%d descartados=%d duracao=%s", res.Motor, len(res.Apontamentos), res.Descartados, dur)); err != nil {
+			fmt.Sprintf("motor=%s modelo=%s apontamentos=%d descartados=%d duracao=%s", dominio.MotorIA, modelo, len(res.Apontamentos), res.Descartados, dur)); err != nil {
 			s.log.Error("falha ao registrar auditoria", "erro", err)
 		}
 	}()
