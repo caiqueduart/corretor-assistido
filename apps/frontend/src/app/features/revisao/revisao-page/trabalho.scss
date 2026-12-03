@@ -4,7 +4,7 @@
 
 /*
  * Área de trabalho da correção: o texto fica sempre visível à esquerda; à direita, o painel
- * com as etapas (correções, notas, recado) e, no rodapé, o que falta e o botão de registrar.
+ * com as etapas (correções, notas, recado), feitas em qualquer ordem, e no rodapé o botão de registrar.
  */
 .trabalho {
     display: grid;
@@ -121,10 +121,6 @@
         font-size: var(--text-sm);
         font-weight: var(--weight-medium);
 
-        &--pronto {
-            color: var(--success);
-        }
-
         strong {
             color: var(--texto);
         }
@@ -186,11 +182,12 @@
         width: 1.25rem;
         height: 1.25rem;
         border-radius: 50%;
-        background: var(--grafite-suave);
+        // Incompleta: círculo tracejado vazio. As etapas podem ser feitas em qualquer ordem.
+        border: 1.5px dashed var(--texto-2);
         font-size: 0.6875rem;
-        font-weight: var(--weight-semibold);
 
         &--feita {
+            border: 0;
             background: var(--success);
             color: var(--on-primary);
         }

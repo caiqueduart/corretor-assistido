@@ -134,7 +134,7 @@
 
                 <aside class="trabalho__painel" aria-label="Correção">
                     <div class="etapas" role="tablist" aria-label="Etapas da correção">
-                        @for (etapa of etapas(); track etapa.id; let i = $index) {
+                        @for (etapa of etapas(); track etapa.id) {
                             <button
                                 class="etapas__aba"
                                 type="button"
@@ -149,8 +149,6 @@
                                 >
                                     @if (etapa.feita) {
                                         <app-icone nome="aceitar" />
-                                    } @else {
-                                        {{ i + 1 }}
                                     }
                                 </span>
                                 {{ etapa.rotulo }}
@@ -306,14 +304,12 @@
                                 </button>
                             </div>
                         } @else {
-                            <p class="trabalho__progresso" [class.trabalho__progresso--pronto]="!pendencias()">
-                                {{ pendencias() ?? 'Tudo pronto para registrar a devolutiva.' }}
-                            </p>
                             <div class="trabalho__acoes">
                                 <button
                                     class="botao botao--primario botao--pequeno"
                                     type="button"
                                     [disabled]="!!pendencias()"
+                                    [attr.title]="pendencias()"
                                     (click)="confirmandoEnvio.set(true)"
                                 >
                                     <app-icone nome="selo" />

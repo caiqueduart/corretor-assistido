@@ -35,7 +35,7 @@ describe('RevisaoPage: área de trabalho da correção', () => {
             expect.stringContaining('Notas'),
             expect.stringContaining('Recado'),
         ]);
-        expect(el.querySelector('.trabalho__progresso')?.textContent).toContain('Faltam');
+        expect(el.querySelector('.trabalho__progresso')).toBeNull();
         const registrar = [...el.querySelectorAll<HTMLButtonElement>('.trabalho__rodape button')].find((b) =>
             b.textContent?.includes('Registrar'),
         )!;
