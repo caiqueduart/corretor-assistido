@@ -49,14 +49,16 @@
         flex: 1;
         align-content: center;
         align-items: center;
-        gap: var(--space-8);
+        justify-items: center;
+        gap: var(--space-6);
         width: 100%;
-        max-width: 68rem;
+        max-width: 60rem;
         margin: 0 auto;
         padding: var(--space-8) var(--space-4);
 
-        @media (width >= 56rem) {
-            grid-template-columns: 1fr minmax(0, 26rem);
+        @media (width >= 60rem) {
+            grid-template-columns: max-content 26rem;
+            justify-content: center;
             gap: 4rem;
             padding: var(--space-8) var(--space-6);
         }
@@ -64,8 +66,13 @@
 
     &__intro {
         display: grid;
-        gap: var(--space-4);
-        max-width: 30rem;
+        gap: var(--space-5);
+        justify-self: stretch;
+        max-width: 28rem;
+
+        @media (width >= 60rem) {
+            justify-self: end;
+        }
     }
 
     &__marca {
@@ -74,10 +81,6 @@
         gap: var(--space-3);
         font-size: var(--text-lg);
         font-weight: var(--weight-semibold);
-
-        @media (width >= 56rem) {
-            margin-bottom: var(--space-8);
-        }
     }
 
     &__logo {
@@ -99,14 +102,14 @@
         flex-direction: column;
         gap: var(--space-4);
         width: 100%;
-        max-width: 28rem;
+        max-width: 26rem;
         padding: var(--space-8) var(--space-6);
         border-radius: var(--radius-xl);
         background: var(--surface);
         color: var(--text);
         box-shadow: 0 24px 60px -20px rgba(2, 6, 23, 0.6);
 
-        @media (width >= 56rem) {
+        @media (width >= 60rem) {
             padding: 2.25rem 2rem;
         }
     }
