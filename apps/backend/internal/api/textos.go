@@ -40,11 +40,30 @@ func (e *erroValidacao) Error() string { return e.Mensagem }
 
 func invalido(codigo, msg string) *erroValidacao { return &erroValidacao{codigo, msg} }
 
+// Limites de tamanho dos campos de texto, em caracteres.
+const (
+	maxAlunoCodigo     = 40
+	maxTitulo          = 120
+	maxSugestaoFinal   = 500
+	maxExplicacaoFinal = 1000
+	maxComentario      = 2000
+)
+
 func excede(campo, valor string, max int) *erroValidacao {
 	if len([]rune(valor)) > max {
 		return invalido("campo_longo", fmt.Sprintf("O campo %s aceita até %d caracteres.", campo, max))
 	}
 	return nil
+}
+
+// rejeitarSeExceder responde 422 e devolve true quando o valor passa do limite do campo.
+func rejeitarSeExceder(w http.ResponseWriter, campo, valor string, max int) bool {
+	e := excede(campo, valor, max)
+	if e == nil {
+		return false
+	}
+	falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+	return true
 }
 
 // preparar valida os dados e monta o texto a gravar.
@@ -110,14 +129,14 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 			return t, invalido("proposta_encerrada", "Esta proposta está encerrada. Reabra-a para importar novas redações.")
 		}
 		if t.Titulo == "" {
-			t.Titulo = string([]rune(p.Tema)[:min(len([]rune(p.Tema)), 120)])
+			t.Titulo = string([]rune(p.Tema)[:min(len([]rune(p.Tema)), maxTitulo)])
 		}
 		t.PropostaID = &p.ID
 	}
 	if t.AlunoCodigo == "" {
 		return t, invalido("aluno_obrigatorio", dominio.MensagemMatricula)
 	}
-	for _, e := range []*erroValidacao{excede("aluno_codigo", t.AlunoCodigo, 40), excede("titulo", t.Titulo, 120)} {
+	for _, e := range []*erroValidacao{excede("aluno_codigo", t.AlunoCodigo, maxAlunoCodigo), excede("titulo", t.Titulo, maxTitulo)} {
 		if e != nil {
 			return t, e
 		}
@@ -307,7 +326,12 @@ func (s *Servidor) listarTextos(w http.ResponseWriter, r *http.Request, u domini
 }
 
 func (s *Servidor) obterTexto(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
-	t, err := s.st.BuscarTexto(r.Context(), r.PathValue("id"), true)
+	s.responderTexto(w, r, r.PathValue("id"))
+}
+
+// responderTexto devolve o texto (com apontamentos e notas) ou o erro traduzido.
+func (s *Servidor) responderTexto(w http.ResponseWriter, r *http.Request, id string) {
+	t, err := s.st.BuscarTexto(r.Context(), id, true)
 	if err != nil {
 		s.falhaStore(w, r, err, "Texto")
 		return
@@ -342,12 +366,13 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		s.falhaStore(w, r, err, "Texto")
 		return
 	}
-	// Com a avaliação do ENEM ligada na proposta, a correção também sugere as notas.
 	// A correção também sugere as notas da modalidade (ENEM ou convencional); o tema ajuda a avaliar.
 	tema := ""
 	if t.PropostaID != nil {
 		p, err := s.st.BuscarProposta(r.Context(), *t.PropostaID)
 		if err != nil {
+			// O texto já foi marcado como "corrigindo": devolve ao estado anterior para não ficar preso.
+			s.falharCorrecao(t.ID, "Não foi possível iniciar a correção. Tente de novo.")
 			s.falhaInterna(w, r, err)
 			return
 		}
@@ -413,8 +438,7 @@ func (s *Servidor) executarCorrecao(t dominio.Texto, cfg dominio.Configuracao, t
 		s.registrarFalhaDaIA(t.ID, modelo, inicio, err)
 		return
 	}
-	s.obs.Correcao(modelo, true, time.Since(inicio))
-	s.gravarCorrecao(t, u, modelo, res, dur)
+	s.gravarCorrecao(t, u, modelo, res, inicio)
 }
 
 // entrarNaFila ocupa uma vaga das correções simultâneas. Devolve a função que a libera, ou
@@ -452,13 +476,17 @@ func (s *Servidor) registrarFalhaDaIA(textoID, modelo string, inicio time.Time, 
 }
 
 // gravarCorrecao salva o resultado da IA, coloca o texto em revisão e registra a auditoria.
-func (s *Servidor) gravarCorrecao(t dominio.Texto, u dominio.Usuario, modelo string, res corretor.Resultado, dur time.Duration) {
+// A métrica de sucesso só conta depois da gravação: se ela falhar, a correção conta como erro.
+func (s *Servidor) gravarCorrecao(t dominio.Texto, u dominio.Usuario, modelo string, res corretor.Resultado, inicio time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), prazoGravacao)
 	defer cancel()
+	dur := time.Since(inicio).Round(time.Millisecond)
 	err := s.st.SalvarCorrecao(ctx, t.ID, store.ResultadoCorrecao{
 		Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
 		Comentario: res.Comentario, Descartados: res.Descartados, Notas: res.Notas,
 	})
+	// Texto excluído no meio da correção não é falha da IA: a correção em si deu certo.
+	s.obs.Correcao(modelo, err == nil || errors.Is(err, store.ErrNaoEncontrado), time.Since(inicio))
 	if errors.Is(err, store.ErrNaoEncontrado) {
 		s.log.Info("texto excluído durante a correção", "texto", t.ID)
 		return
@@ -501,8 +529,7 @@ func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usu
 		}
 		dec = &d
 		if in.ExplicacaoFinal != nil && d != dominio.DecisaoRecusada {
-			if e := excede("explicacao_final", *in.ExplicacaoFinal, 1000); e != nil {
-				falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+			if rejeitarSeExceder(w, "explicacao_final", *in.ExplicacaoFinal, maxExplicacaoFinal) {
 				return
 			}
 			t := strings.TrimSpace(*in.ExplicacaoFinal)
@@ -513,8 +540,7 @@ func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usu
 				falha(w, http.StatusUnprocessableEntity, "sugestao_final_obrigatoria", "Para editar, envie a sua correção em sugestao_final.")
 				return
 			}
-			if e := excede("sugestao_final", *in.SugestaoFinal, 500); e != nil {
-				falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+			if rejeitarSeExceder(w, "sugestao_final", *in.SugestaoFinal, maxSugestaoFinal) {
 				return
 			}
 			t, err := s.st.BuscarTexto(r.Context(), textoID, true)
@@ -568,12 +594,7 @@ func (s *Servidor) decidirTodos(w http.ResponseWriter, r *http.Request, u domini
 		return
 	}
 	s.auditar(r, &u, "decidir_todos", "texto", id, fmt.Sprintf("decisao=%s apontamentos=%d pendentes=%t", in.Decisao, n, in.ApenasPendentes))
-	t, err := s.st.BuscarTexto(r.Context(), id, true)
-	if err != nil {
-		s.falhaStore(w, r, err, "Texto")
-		return
-	}
-	escrever(w, http.StatusOK, t)
+	s.responderTexto(w, r, id)
 }
 
 func (s *Servidor) comentar(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
@@ -583,8 +604,7 @@ func (s *Servidor) comentar(w http.ResponseWriter, r *http.Request, u dominio.Us
 	if !lerJSON(w, r, &in) {
 		return
 	}
-	if e := excede("comentario", in.Comentario, 2000); e != nil {
-		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+	if rejeitarSeExceder(w, "comentario", in.Comentario, maxComentario) {
 		return
 	}
 	if err := s.st.AtualizarComentario(r.Context(), r.PathValue("id"), strings.TrimSpace(in.Comentario)); err != nil {
@@ -603,8 +623,7 @@ func (s *Servidor) enviar(w http.ResponseWriter, r *http.Request, u dominio.Usua
 	}
 	if in.Comentario != nil {
 		c := strings.TrimSpace(*in.Comentario)
-		if e := excede("comentario", c, 2000); e != nil {
-			falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+		if rejeitarSeExceder(w, "comentario", c, maxComentario) {
 			return
 		}
 		in.Comentario = &c
@@ -615,12 +634,7 @@ func (s *Servidor) enviar(w http.ResponseWriter, r *http.Request, u dominio.Usua
 		return
 	}
 	s.auditar(r, &u, "enviar_devolutiva", "texto", id, "")
-	t, err := s.st.BuscarTexto(r.Context(), id, true)
-	if err != nil {
-		s.falhaStore(w, r, err, "Texto")
-		return
-	}
-	escrever(w, http.StatusOK, t)
+	s.responderTexto(w, r, id)
 }
 
 type itemReescrita struct {
