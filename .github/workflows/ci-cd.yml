@@ -69,6 +69,29 @@ jobs:
             - name: Build de produção
               run: npm run build --workspace frontend
 
+    # Análise estática (code smells, bugs, vulnerabilidades e dívida técnica).
+    # Só roda quando o secret SONAR_TOKEN existe; sem ele o job é pulado e a
+    # pipeline segue normalmente. Não bloqueia o deploy: serve de medição.
+    analise-estatica:
+        name: Análise estática (SonarCloud)
+        needs: backend
+        runs-on: ubuntu-latest
+        env:
+            SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        steps:
+            - uses: actions/checkout@v4
+              if: env.SONAR_TOKEN != ''
+              with:
+                  fetch-depth: 0
+            - uses: actions/download-artifact@v4
+              if: env.SONAR_TOKEN != ''
+              with:
+                  name: cobertura-backend
+                  path: apps/backend
+            - name: Análise no SonarCloud
+              if: env.SONAR_TOKEN != ''
+              uses: SonarSource/sonarqube-scan-action@v6
+
     imagens:
         name: Imagens Docker (GHCR)
         needs: [backend, frontend]
