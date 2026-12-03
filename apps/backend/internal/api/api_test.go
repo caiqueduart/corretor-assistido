@@ -421,24 +421,6 @@ func TestUsuarioDesativadoPerdeAcesso(t *testing.T) {
 	exigir(t, c.chamar("POST", "/api/auth/login", "", map[string]string{"email": "p@escola.test", "senha": "senha-da-professora"}), 401, "login desativado")
 }
 
-func TestServeInterfaceEstatica(t *testing.T) {
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<title>Corretor</title>"), 0o644)
-	st, err := store.Abrir(filepath.Join(t.TempDir(), "s.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Fechar()
-	srv := Novo(st, config.Config{CorrecaoConcorrencia: 1, DirEstatico: dir}, slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
-	hs := httptest.NewServer(srv.Handler())
-	defer hs.Close()
-	c := cliente{t: t, url: hs.URL}
-	if r := c.chamar("GET", "/", "", nil); r.status != 200 || !strings.Contains(string(r.bruto), "Corretor") {
-		t.Fatalf("interface: %d %s", r.status, r.bruto)
-	}
-	exigir(t, c.chamar("GET", "/api/nada", "", nil), 404, "rota da API inexistente")
-}
-
 // novoProfessor cadastra uma professora e devolve o token dela. Só o professor corrige.
 // aceitarNotas valida as notas sugeridas pela IA como estão.
 func aceitarNotas(t *testing.T, c cliente, prof, id string) {

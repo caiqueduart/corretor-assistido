@@ -70,7 +70,7 @@ func (s *Servidor) Encerrar(ctx context.Context) {
 }
 
 func (s *Servidor) Handler() http.Handler {
-	return s.recuperar(s.registrar(s.cors(s.mux)))
+	return s.recuperar(s.registrar(s.mux))
 }
 
 type manipulador func(w http.ResponseWriter, r *http.Request, u dominio.Usuario)
@@ -139,9 +139,6 @@ func (s *Servidor) rotas() {
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		falha(w, http.StatusNotFound, "rota_inexistente", "Rota não encontrada.")
 	})
-	if s.cfg.DirEstatico != "" {
-		m.Handle("/", http.FileServer(http.Dir(s.cfg.DirEstatico)))
-	}
 }
 
 // ---------- respostas ----------
@@ -293,24 +290,6 @@ func (s *Servidor) recuperar(next http.Handler) http.Handler {
 				falha(w, http.StatusInternalServerError, "erro_interno", "Ocorreu um erro inesperado. Tente de novo.")
 			}
 		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-func (s *Servidor) cors(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		origem := r.Header.Get("Origin")
-		if origem != "" && (slices.Contains(s.cfg.CORSOrigens, origem) || slices.Contains(s.cfg.CORSOrigens, "*")) {
-			w.Header().Set("Access-Control-Allow-Origin", origem)
-			w.Header().Add("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Max-Age", "600")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
-		}
 		next.ServeHTTP(w, r)
 	})
 }

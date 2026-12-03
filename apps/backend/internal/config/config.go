@@ -28,10 +28,8 @@ type Config struct {
 	AdminSenha string // ADMIN_SENHA
 	AdminNome  string // ADMIN_NOME
 
-	CORSOrigens  []string // CORS_ORIGENS (separadas por vírgula)
-	DirEstatico  string   // STATIC_DIR
-	SeedExemplos bool     // SEED_EXEMPLOS
-	MaxUploadMB  int      // MAX_UPLOAD_MB
+	SeedExemplos bool // SEED_EXEMPLOS
+	MaxUploadMB  int  // MAX_UPLOAD_MB
 }
 
 func Carregar() (Config, error) {
@@ -44,7 +42,6 @@ func Carregar() (Config, error) {
 		AdminEmail:           os.Getenv("ADMIN_EMAIL"),
 		AdminSenha:           os.Getenv("ADMIN_SENHA"),
 		AdminNome:            env("ADMIN_NOME", "Administrador"),
-		DirEstatico:          os.Getenv("STATIC_DIR"),
 		CorrecaoConcorrencia: 4,
 		CorrecaoTimeout:      150 * time.Second,
 		SessaoDuracao:        12 * time.Hour,
@@ -67,11 +64,6 @@ func Carregar() (Config, error) {
 		c.SeedExemplos, err = strconv.ParseBool(v)
 		if err != nil {
 			return c, fmt.Errorf("SEED_EXEMPLOS: use true ou false")
-		}
-	}
-	for _, o := range strings.Split(os.Getenv("CORS_ORIGENS"), ",") {
-		if o = strings.TrimSpace(o); o != "" {
-			c.CORSOrigens = append(c.CORSOrigens, o)
 		}
 	}
 	return c, nil

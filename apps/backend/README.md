@@ -45,8 +45,6 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | `admin@corretor.local`, gerada, `Administrador` | Primeiro administrador (só com o banco vazio)   |
 | `SESSAO_DURACAO`                           | `12h`                                           | Validade do login                               |
 | `MAX_UPLOAD_MB`                            | `10`                                            | Tamanho máximo de cada arquivo                  |
-| `CORS_ORIGENS`                             | vazio                                           | Origens da interface web, separadas por vírgula |
-| `STATIC_DIR`                               | vazio                                           | Pasta da interface, servida em `/`              |
 | `SEED_EXEMPLOS`                            | `false`                                         | Carrega os textos de demonstração               |
 
 Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, latência e saturação da fila de correção; ver `internal/observabilidade` e `deploy/README.md`). Em produção, o proxy bloqueia essa rota para quem vem de fora.

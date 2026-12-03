@@ -101,17 +101,6 @@
     }
 }
 
-.lista__linha {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-}
-
-.lista__item--coluna {
-    flex-direction: column;
-    align-items: stretch;
-}
-
 .inicio__propostas {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));

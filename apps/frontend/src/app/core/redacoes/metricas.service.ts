@@ -73,7 +73,7 @@ function discordancia(apontamentos: readonly Apontamento[]): number | null {
     );
 }
 
-/** Métricas de saída da POC. Calculadas no front enquanto não houver endpoint próprio. */
+/** Métricas de saída da POC, calculadas no front a partir das redações carregadas. */
 @Injectable({ providedIn: 'root' })
 export class MetricasService {
     private readonly redacoes = inject(RedacoesService);

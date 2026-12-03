@@ -9,10 +9,7 @@ const LATENCIA_IA_MS = 1800;
 
 const esperar = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/**
- * Implementação em memória de `RedacoesApi`. Os dados voltam ao estado inicial ao recarregar a página.
- * Aplica no "servidor" as mesmas regras que o back-end real precisará garantir (RN01 e RN02).
- */
+/** Implementação em memória de `RedacoesApi`, só para os testes. Cada instância começa com os dados de exemplo. */
 @Injectable()
 export class RedacoesMockApi extends RedacoesApi {
     private redacoes: Redacao[] = structuredClone(REDACOES_EXEMPLO);
@@ -199,19 +196,8 @@ export class RedacoesMockApi extends RedacoesApi {
         return structuredClone(redacao);
     }
 
+    /** Nos testes o arquivo é sempre texto puro; PDF e DOCX são lidos pelo back-end. */
     private async lerArquivo(arquivo: File): Promise<string> {
-        const extensao = arquivo.name.split('.').pop()?.toLowerCase();
-
-        if (extensao === 'txt' || arquivo.type === 'text/plain') {
-            return (await arquivo.text()).trim();
-        }
-
-        if (extensao === 'pdf' || extensao === 'docx') {
-            throw new Error(
-                'A leitura de PDF e DOCX vai ser feita pelo back-end. Por enquanto, envie TXT ou cole o texto.',
-            );
-        }
-
-        throw new Error('Formato não aceito. Use PDF, TXT ou DOCX.');
+        return (await arquivo.text()).trim();
     }
 }
