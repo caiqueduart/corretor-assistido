@@ -138,7 +138,6 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST /api/aluno/acesso`                          | público (código)  | `{codigo}` → matrícula, propostas abertas da turma, entregas e devolutivas                               |
 | `POST /api/aluno/entregas`                        | público (código)  | Texto (JSON) ou arquivo (multipart); reenviar troca o texto enquanto a correção não começou              |
 | `POST /api/aluno/devolutiva`                      | público (código)  | `{codigo, texto_id}` → devolutiva, só depois do envio pelo professor                                     |
-| `GET /api/metricas?turma=&proposta=`              | todos             | Discordância geral e por critério, equidade por perfil, ganho entre versões                              |
 | `GET /api/metricas/decisoes.csv?turma=&proposta=` | todos             | Uma linha por decisão, sem conteúdo nem código do estudante (com `proposta_id`)                          |
 
 `inicio` e `fim` dos apontamentos são posições em **unidades UTF-16** no `conteudo`, as mesmas de `String.prototype.slice` no navegador.
@@ -177,7 +176,6 @@ internal/api        rotas HTTP, autenticação por perfil, correção em segundo
 internal/corretor   correção e notas: instruções para a IA (prompts.go), localização dos trechos e escala das notas
 internal/ia         adaptador da IA (interface Provedor) e a implementação no formato OpenAI (Gemini)
 internal/extracao   leitura de PDF, DOCX e TXT
-internal/metricas   discordância, equidade e ganho entre versões
 internal/store      SQLite, migrações e consultas
 internal/exemplos   os 8 textos do roteiro de demonstração
 ```

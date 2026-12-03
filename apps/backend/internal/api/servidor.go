@@ -133,7 +133,6 @@ func (s *Servidor) rotas() {
 	m.HandleFunc("POST /api/aluno/entregas", s.entregaDoAluno)
 	m.HandleFunc("POST /api/aluno/devolutiva", s.devolutivaDoAluno)
 
-	m.Handle("GET /api/metricas", s.com(todos, s.metricas))
 	m.Handle("GET /api/metricas/decisoes.csv", s.com(todos, s.decisoesCSV))
 
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

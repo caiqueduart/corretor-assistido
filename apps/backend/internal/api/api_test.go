@@ -343,11 +343,6 @@ func TestFluxoCompleto(t *testing.T) {
 	aceitarNotas(t, c, prof, v2)
 	exigir(t, c.chamar("POST", "/api/textos/"+v2+"/enviar", prof, map[string]string{"comentario": "Evoluiu!"}), 200, "enviar v2")
 
-	r = c.chamar("GET", "/api/metricas", admin, nil)
-	exigir(t, r, 200, "métricas")
-	if r.corpo["discordancia_geral"].(float64) != 50 || len(lista(r.corpo["versoes"])) != 1 {
-		t.Fatalf("métricas: %s", r.bruto)
-	}
 	r = c.chamar("GET", "/api/metricas/decisoes.csv", admin, nil)
 	exigir(t, r, 200, "csv")
 	if linhas := strings.Split(strings.TrimSpace(string(r.bruto)), "\n"); len(linhas) != 5 || !strings.HasPrefix(linhas[0], "texto_id,versao") || strings.Contains(string(r.bruto), "2026080007") {
@@ -796,16 +791,6 @@ func TestModalidades(t *testing.T) {
 	r = c.chamar("GET", "/api/textos/"+outro+"/devolutiva", prof, nil)
 	if av := r.corpo["avaliacao"].(map[string]any); av["nota"].(float64) != 8 || av["nota_maxima"].(float64) != 10 {
 		t.Fatalf("devolutiva convencional: %s", r.bruto)
-	}
-
-	r = c.chamar("GET", "/api/metricas", admin, nil)
-	exigir(t, r, 200, "métricas")
-	avs := lista(r.corpo["avaliacoes"])
-	if len(avs) != 2 {
-		t.Fatalf("métricas por modalidade: %s", r.bruto)
-	}
-	if e := avs[0].(map[string]any); e["modalidade"] != "enem" || int(e["media_professor"].(float64)) != total || len(lista(e["itens"])) != 5 {
-		t.Fatalf("métricas do enem: %s", r.bruto)
 	}
 
 	// Sem proposta, a redação usa a correção convencional; a modalidade da proposta pode mudar.

@@ -10,7 +10,6 @@ import (
 
 	"corretor-textual/internal/auth"
 	"corretor-textual/internal/dominio"
-	"corretor-textual/internal/metricas"
 	"corretor-textual/internal/store"
 )
 
@@ -268,20 +267,6 @@ func (s *Servidor) listarAuditoria(w http.ResponseWriter, r *http.Request, u dom
 }
 
 // ---------- métricas ----------
-
-func (s *Servidor) metricas(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
-	cfg, err := s.st.ObterConfiguracao(r.Context())
-	if err != nil {
-		s.falhaInterna(w, r, err)
-		return
-	}
-	ts, err := s.st.ListarTextosCompletos(r.Context(), filtroMetricas(r))
-	if err != nil {
-		s.falhaInterna(w, r, err)
-		return
-	}
-	escrever(w, http.StatusOK, metricas.Calcular(ts, cfg.LimiarVies))
-}
 
 // decisoesCSV exporta uma linha por apontamento decidido, sem o conteúdo dos
 // textos nem o código do estudante, para a análise da experimentação.

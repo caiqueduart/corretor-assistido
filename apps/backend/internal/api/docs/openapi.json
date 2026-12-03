@@ -889,22 +889,6 @@
         }
       }
     },
-    "/api/metricas": {
-      "get": {
-        "tags": ["Métricas"],
-        "summary": "Métricas da POC",
-        "description": "Todos os perfis. Discordância professor × IA (geral e por critério), auditoria de equidade por perfil sociolinguístico e ganho entre a 1ª versão e a reescrita. Considera textos em `revisao` ou `concluido`. Um perfil só gera alerta com pelo menos 3 decisões.",
-        "operationId": "metricas",
-        "parameters": [
-          { "name": "turma", "in": "query", "schema": { "type": "string" } },
-          { "name": "proposta", "in": "query", "schema": { "type": "string" }, "description": "ID da proposta de redação." }
-        ],
-        "responses": {
-          "200": { "description": "Resumo.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Metricas" } } } },
-          "401": { "$ref": "#/components/responses/NaoAutenticado" }
-        }
-      }
-    },
     "/api/metricas/decisoes.csv": {
       "get": {
         "tags": ["Métricas"],
@@ -1255,90 +1239,6 @@
           "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Ausente na criação: a modalidade padrão da configuração." }
         },
         "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo", "turmas": ["8º A", "8º B"], "prazo": "2026-12-10" }
-      },
-      "MetricaCriterio": {
-        "type": "object",
-        "required": ["criterio", "apontamentos", "aceitas", "editadas", "recusadas", "discordancia"],
-        "properties": {
-          "criterio": { "type": "string" },
-          "apontamentos": { "type": "integer", "description": "Apontamentos decididos." },
-          "aceitas": { "type": "integer" },
-          "editadas": { "type": "integer" },
-          "recusadas": { "type": "integer" },
-          "discordancia": { "type": "integer", "nullable": true, "description": "Percentual de editadas + recusadas." }
-        }
-      },
-      "MetricaGrupo": {
-        "type": "object",
-        "required": ["grupo", "textos", "palavras", "apontamentos_por_100_palavras", "percentual_variacao", "discordancia", "decisoes", "alerta"],
-        "properties": {
-          "grupo": { "type": "string" },
-          "textos": { "type": "integer" },
-          "palavras": { "type": "integer" },
-          "apontamentos_por_100_palavras": { "type": "number", "nullable": true },
-          "percentual_variacao": { "type": "integer", "nullable": true },
-          "discordancia": { "type": "integer", "nullable": true },
-          "decisoes": { "type": "integer" },
-          "alerta": { "type": "string", "enum": ["verificar_vies", "ok", "poucos_dados"] }
-        }
-      },
-      "MetricaVersao": {
-        "type": "object",
-        "required": ["aluno_codigo", "titulo", "texto_v1", "texto_v2", "desvios_v1_por_100_palavras", "desvios_v2_por_100_palavras", "reducao"],
-        "properties": {
-          "aluno_codigo": { "type": "string" },
-          "titulo": { "type": "string" },
-          "texto_v1": { "type": "string", "description": "ID da 1ª versão." },
-          "texto_v2": { "type": "string", "description": "ID da reescrita." },
-          "desvios_v1_por_100_palavras": { "type": "number" },
-          "desvios_v2_por_100_palavras": { "type": "number" },
-          "reducao": { "type": "integer", "nullable": true, "description": "Redução percentual dos desvios validados." }
-        }
-      },
-      "Metricas": {
-        "type": "object",
-        "required": ["discordancia_geral", "apontamentos_decididos", "por_criterio", "equidade", "versoes", "reducao_media", "total_textos", "concluidos", "limiar_vies", "avaliacoes"],
-        "properties": {
-          "discordancia_geral": { "type": "integer", "nullable": true, "description": "Percentual dos apontamentos decididos que o professor recusou ou editou." },
-          "apontamentos_decididos": { "type": "integer" },
-          "por_criterio": { "type": "array", "items": { "$ref": "#/components/schemas/MetricaCriterio" } },
-          "equidade": { "type": "array", "items": { "$ref": "#/components/schemas/MetricaGrupo" } },
-          "versoes": { "type": "array", "items": { "$ref": "#/components/schemas/MetricaVersao" } },
-          "reducao_media": { "type": "integer", "nullable": true },
-          "total_textos": { "type": "integer" },
-          "concluidos": { "type": "integer" },
-          "limiar_vies": { "type": "integer" },
-          "avaliacoes": {
-            "type": "array",
-            "description": "Por modalidade: notas IA × professor nas redações com todas as notas validadas.",
-            "items": {
-              "type": "object",
-              "properties": {
-                "modalidade": { "type": "string", "enum": ["enem", "convencional"] },
-                "redacoes": { "type": "integer" },
-                "nota_maxima": { "type": "integer" },
-                "media_ia": { "type": "number" },
-                "media_professor": { "type": "number" },
-                "concordancia": { "type": "integer", "nullable": true, "description": "% de notas iguais." },
-                "itens": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "chave": { "type": "string" },
-                      "titulo": { "type": "string" },
-                      "avaliadas": { "type": "integer" },
-                      "media_ia": { "type": "number" },
-                      "media_professor": { "type": "number" },
-                      "concordancia": { "type": "integer", "nullable": true },
-                      "diferenca_media": { "type": "number", "description": "Média de |IA − professor|, em pontos." }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
       }
     }
   }
