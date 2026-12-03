@@ -11,7 +11,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import { progressoDe, progressoPorProposta } from '../../core/propostas/progresso';
-import { Proposta, PropostasService, descreverPrazo, diasAtePrazo } from '../../core/propostas/propostas.service';
+import { Proposta, PropostasService } from '../../core/propostas/propostas.service';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../core/ui/avisos.service';
 import { normalizar } from '../../layout/busca-rapida/busca';
@@ -22,13 +22,6 @@ import { Icone } from '../../shared/icone/icone';
 import { PropostaFormulario } from './proposta-formulario';
 
 type Aba = 'abertas' | 'encerradas';
-
-/** Situação do prazo para a etiqueta: em dia, perto de vencer ou vencido. */
-export function tomPrazo(prazo: string | null): 'ok' | 'perto' | 'vencido' | null {
-    const dias = diasAtePrazo(prazo);
-
-    return dias === null ? null : dias < 0 ? 'vencido' : dias <= 3 ? 'perto' : 'ok';
-}
 
 @Component({
     selector: 'app-propostas-page',
@@ -42,9 +35,6 @@ export class PropostasPage {
     private readonly redacoes = inject(RedacoesService);
     private readonly avisos = inject(AvisosService);
     private readonly router = inject(Router);
-
-    protected readonly descreverPrazo = descreverPrazo;
-    protected readonly tomPrazo = tomPrazo;
 
     protected readonly aba = signal<Aba>('abertas');
     protected readonly busca = signal('');
@@ -66,9 +56,7 @@ export class PropostasPage {
             .propostas()
             .filter((p) => p.encerrada === encerradas)
             .filter((p) => !termo || normalizar(`${p.tema} ${p.genero}`).includes(termo))
-            .sort(
-                (a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999') || b.criadoEm.localeCompare(a.criadoEm),
-            )
+            .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
             .map((proposta) => {
                 const progresso = progressoDe(this.progresso(), proposta.id);
 

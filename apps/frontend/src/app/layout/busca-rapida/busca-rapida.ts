@@ -6,7 +6,7 @@ import { StatusRedacao } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { Icone } from '../../shared/icone/icone';
 import { GrupoBusca, ItemBusca, buscar } from './busca';
-import { PropostasService, descreverPrazo } from '../../core/propostas/propostas.service';
+import { PropostasService } from '../../core/propostas/propostas.service';
 import { AlunosService } from '../../core/redacoes/alunos.service';
 
 const STATUS: Readonly<Record<StatusRedacao, string>> = {
@@ -95,7 +95,7 @@ export class BuscaRapida {
                 id: `pr-${proposta.id}`,
                 grupo: 'Propostas',
                 titulo: proposta.tema,
-                detalhe: `${proposta.genero} · ${proposta.encerrada ? 'encerrada' : descreverPrazo(proposta.prazo)}`,
+                detalhe: proposta.encerrada ? `${proposta.genero} · encerrada` : proposta.genero,
                 icone: 'proposta',
                 link: `/propostas/${proposta.id}`,
             }));

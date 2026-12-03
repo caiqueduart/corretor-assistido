@@ -197,7 +197,6 @@ type Proposta struct {
 	Tema         string           `json:"tema"`
 	Genero       string           `json:"genero"`
 	Enunciado    string           `json:"enunciado"`
-	Prazo        *string          `json:"prazo"` // AAAA-MM-DD, informativo
 	Encerrada    bool             `json:"encerrada"`
 	Modalidade   string           `json:"modalidade"` // enem ou convencional
 	CriadoPor    *string          `json:"criado_por"`

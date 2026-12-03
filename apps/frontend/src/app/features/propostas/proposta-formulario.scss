@@ -51,15 +51,6 @@
         }
     }
 
-    &__grade {
-        display: grid;
-        gap: var(--space-4);
-
-        @media (width >= 640px) {
-            grid-template-columns: 1fr 1fr;
-        }
-    }
-
     &__opcional {
         color: var(--text-muted);
         font-weight: var(--weight-regular);

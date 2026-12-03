@@ -12,8 +12,7 @@ import { Icone, NomeIcone } from '../../shared/icone/icone';
 import { saudacao, tempoRelativo } from '../../shared/tempo';
 import { InicioAdmin } from './inicio-admin';
 import { progressoDe, progressoPorProposta } from '../../core/propostas/progresso';
-import { PropostasService, descreverPrazo } from '../../core/propostas/propostas.service';
-import { tomPrazo } from '../propostas/propostas-page';
+import { PropostasService } from '../../core/propostas/propostas.service';
 
 interface Indicador {
     readonly rotulo: string;
@@ -41,15 +40,13 @@ export class InicioPage {
     protected readonly admin = computed(() => this.auth.temPerfil('admin'));
     protected readonly tempo = tempoRelativo;
     protected readonly propostas = inject(PropostasService);
-    protected readonly descreverPrazo = descreverPrazo;
-    protected readonly tomPrazo = tomPrazo;
 
-    /** Abertas com o prazo mais próximo primeiro (sem prazo por último). */
+    /** As quatro propostas abertas mais recentes. */
     protected readonly emAndamento = computed(() => {
         const progresso = progressoPorProposta(this.redacoes.redacoes());
 
-        return [...this.propostas.abertas()]
-            .sort((a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999'))
+        return this.propostas
+            .abertas()
             .slice(0, 4)
             .map((proposta) => {
                 const p = progressoDe(progresso, proposta.id);

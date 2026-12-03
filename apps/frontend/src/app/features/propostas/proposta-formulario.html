@@ -20,21 +20,13 @@
             }
         </div>
 
-        <div class="formulario__grade">
-            <div class="campo">
-                <label for="proposta-genero">Gênero textual</label>
-                <select id="proposta-genero" formControlName="genero">
-                    @for (genero of generos(); track genero) {
-                        <option [value]="genero">{{ genero }}</option>
-                    }
-                </select>
-            </div>
-
-            <div class="campo">
-                <label for="proposta-prazo">Prazo <span class="formulario__opcional">(opcional)</span></label>
-                <input id="proposta-prazo" type="date" formControlName="prazo" aria-describedby="dica-prazo" />
-                <p class="campo__dica" id="dica-prazo">Só informativo: avisa quando vence, mas não bloqueia.</p>
-            </div>
+        <div class="campo">
+            <label for="proposta-genero">Gênero textual</label>
+            <select id="proposta-genero" formControlName="genero">
+                @for (genero of generos(); track genero) {
+                    <option [value]="genero">{{ genero }}</option>
+                }
+            </select>
         </div>
 
         <div class="campo">

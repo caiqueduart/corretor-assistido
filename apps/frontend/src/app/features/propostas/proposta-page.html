@@ -12,15 +12,6 @@
                 </span>
                 @if (atual.encerrada) {
                     <span class="etiqueta">Encerrada</span>
-                } @else if (tomPrazo(atual.prazo); as tom) {
-                    <span
-                        class="etiqueta"
-                        [class.etiqueta--marca-texto]="tom === 'perto'"
-                        [class.etiqueta--correcao]="tom === 'vencido'"
-                    >
-                        <app-icone nome="calendario" />
-                        {{ descreverPrazo(atual.prazo) }} ({{ formatarPrazo(atual.prazo) }})
-                    </span>
                 }
             </p>
             <h1 class="detalhe__titulo">{{ atual.tema }}</h1>

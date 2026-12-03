@@ -55,7 +55,7 @@ Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, 
 | `admin` | Cadastrar professores e outros usuários, definir critérios de correção, perfis sociolinguísticos e alerta de viés, ver textos, métricas e auditoria. **Não corrige.** |
 | `professor` | Importar, corrigir, revisar, enviar devolutivas |
 
-São os dois perfis previstos na POC. O estudante não usa o sistema: é identificado só pela matrícula e recebe a devolutiva do professor em PDF. Contas `leitura` de versões anteriores viram professor desativado na migração `003`; o admin decide se reativa. A migração `007` remove os códigos de acesso dos alunos, a turma e as redações de exemplo.
+São os dois perfis previstos na POC. O estudante não usa o sistema: é identificado só pela matrícula e recebe a devolutiva do professor em PDF. Contas `leitura` de versões anteriores viram professor desativado na migração `003`; o admin decide se reativa. A migração `007` remove os códigos de acesso dos alunos, a turma e as redações de exemplo; a `008` remove o prazo das propostas.
 
 ## Fluxo de um texto
 
@@ -127,7 +127,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST /api/textos/{id}/enviar`                    | professor         | Conclui e envia a devolutiva                                                                             |
 | `GET /api/textos/{id}/devolutiva`                 | todos             | Texto corrigido, segmentos para exibir e lista para a reescrita                                          |
 | `GET /api/propostas?situacao=`                    | todos             | Propostas de redação (abertas primeiro) com a contagem por situação, e os gêneros aceitos                |
-| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, prazo, modalidade}` (`enem` ou `convencional`; padrão da config)              |
+| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, modalidade}` (`enem` ou `convencional`; padrão da config)                     |
 | `GET/PATCH /api/propostas/{id}`                   | todos / professor | Consultar; alterar, encerrar (`encerrada: true`) ou reabrir                                              |
 | `DELETE /api/propostas/{id}`                      | professor         | Só propostas sem redações                                                                                |
 | `GET /api/metricas/decisoes.csv?proposta=`        | todos             | Uma linha por decisão, sem conteúdo nem código do estudante (com `proposta_id`)                          |

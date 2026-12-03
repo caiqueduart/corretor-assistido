@@ -32,7 +32,7 @@
                 }
             </select>
             @if (escolhida(); as proposta) {
-                <p class="campo__dica">{{ proposta.genero }} · {{ descreverPrazo(proposta.prazo) }}</p>
+                <p class="campo__dica">{{ proposta.genero }}</p>
             } @else if (!abertas().length) {
                 <p class="campo__dica">Nenhuma proposta aberta. Crie uma em Propostas para organizar as redações.</p>
             }

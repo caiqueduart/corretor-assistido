@@ -10,8 +10,6 @@ export interface Proposta {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    /** AAAA-MM-DD; informativo, não bloqueia importações. */
-    readonly prazo: string | null;
     readonly encerrada: boolean;
     /** Modalidade de correção das redações: ENEM ou convencional. */
     readonly modalidade: Modalidade;
@@ -23,7 +21,6 @@ export interface DadosProposta {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    readonly prazo: string | null;
     readonly modalidade?: Modalidade;
 }
 
@@ -32,7 +29,6 @@ interface PropostaApi {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    readonly prazo: string | null;
     readonly encerrada: boolean;
     readonly modalidade?: Modalidade;
     readonly criado_por: string | null;
@@ -55,58 +51,11 @@ function deApi(p: PropostaApi): Proposta {
         tema: p.tema,
         genero: p.genero,
         enunciado: p.enunciado,
-        prazo: p.prazo,
         encerrada: p.encerrada,
         modalidade: p.modalidade ?? 'convencional',
         criadoPor: p.criado_por,
         criadoEm: p.criado_em,
     };
-}
-
-const DIA = 86_400_000;
-
-/** Dias até o prazo (negativo se venceu), contando datas locais. Null sem prazo. */
-export function diasAtePrazo(prazo: string | null, hoje = new Date()): number | null {
-    if (!prazo) {
-        return null;
-    }
-
-    const [ano, mes, dia] = prazo.split('-').map(Number);
-    const limite = new Date(ano, mes - 1, dia).getTime();
-    const inicioHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
-
-    return Math.round((limite - inicioHoje) / DIA);
-}
-
-/** "vence hoje", "vence amanhã", "vence em 3 dias", "venceu há 2 dias" ou "sem prazo". */
-export function descreverPrazo(prazo: string | null, hoje = new Date()): string {
-    const dias = diasAtePrazo(prazo, hoje);
-
-    if (dias === null) {
-        return 'sem prazo';
-    }
-    if (dias === 0) {
-        return 'vence hoje';
-    }
-    if (dias === 1) {
-        return 'vence amanhã';
-    }
-    if (dias > 1) {
-        return `vence em ${dias} dias`;
-    }
-
-    return dias === -1 ? 'venceu ontem' : `venceu há ${-dias} dias`;
-}
-
-/** "10/12" a partir de "2026-12-10", sem passar por fuso horário. */
-export function formatarPrazo(prazo: string | null): string {
-    if (!prazo) {
-        return '';
-    }
-
-    const [, mes, dia] = prazo.split('-');
-
-    return `${dia}/${mes}`;
 }
 
 /** Propostas de redação: estado na tela e chamadas à API (`/api/propostas`). */

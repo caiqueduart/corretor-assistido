@@ -77,7 +77,7 @@
     }
 }
 
-/* Cartão limpo: borda leve, tema em destaque, prazo e progresso no rodapé. */
+/* Cartão limpo: borda leve, tema em destaque e progresso no rodapé. */
 .proposta {
     position: relative;
     display: flex;
@@ -125,22 +125,6 @@
         padding-top: var(--space-3);
         color: var(--text-muted);
         font-size: var(--text-xs);
-    }
-
-    &__prazo {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-1);
-
-        &--perto {
-            color: var(--warning);
-            font-weight: var(--weight-medium);
-        }
-
-        &--vencido {
-            color: var(--danger-text);
-            font-weight: var(--weight-medium);
-        }
     }
 
     &__contagem {

@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { ConfigService, GRUPO_NAO_INFORMADO } from '../../../core/admin/config.service';
 import { AlunosService } from '../../../core/redacoes/alunos.service';
-import { PropostasService, descreverPrazo } from '../../../core/propostas/propostas.service';
+import { PropostasService } from '../../../core/propostas/propostas.service';
 import { RedacoesService } from '../../../core/redacoes/redacoes.service';
 import { CabecalhoPagina } from '../../../shared/cabecalho-pagina/cabecalho-pagina';
 import { Icone } from '../../../shared/icone/icone';
@@ -34,7 +34,6 @@ export class ImportarPage implements OnInit {
     readonly aluno = input<string>();
 
     protected readonly abertas = this.propostas.abertas;
-    protected readonly descreverPrazo = descreverPrazo;
 
     /** Perfis definidos pelo admin em Administração › Configuração. */
     protected readonly perfis = inject(ConfigService).grupos;

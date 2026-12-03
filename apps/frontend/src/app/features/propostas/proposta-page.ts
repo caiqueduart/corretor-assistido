@@ -12,7 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import { progressoDe, progressoPorProposta } from '../../core/propostas/progresso';
-import { Proposta, PropostasService, descreverPrazo, formatarPrazo } from '../../core/propostas/propostas.service';
+import { Proposta, PropostasService } from '../../core/propostas/propostas.service';
 import { contarDecisoes } from '../../core/redacoes/analise';
 import { StatusRedacao } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
@@ -22,7 +22,6 @@ import { Esqueleto } from '../../shared/esqueleto/esqueleto';
 import { EstadoVazio } from '../../shared/estado-vazio/estado-vazio';
 import { Icone } from '../../shared/icone/icone';
 import { PropostaFormulario } from './proposta-formulario';
-import { tomPrazo } from './propostas-page';
 
 const ROTULO_STATUS: Readonly<Record<StatusRedacao, string>> = {
     'aguardando-ia': 'Aguardando IA',
@@ -49,9 +48,6 @@ export class PropostaPage {
     readonly id = input.required<string>();
 
     protected readonly rotuloStatus = ROTULO_STATUS;
-    protected readonly descreverPrazo = descreverPrazo;
-    protected readonly formatarPrazo = formatarPrazo;
-    protected readonly tomPrazo = tomPrazo;
     protected readonly editando = signal(false);
     protected readonly ocupado = signal(false);
     private readonly dialogo = viewChild<ElementRef<HTMLDialogElement>>('dialogo');

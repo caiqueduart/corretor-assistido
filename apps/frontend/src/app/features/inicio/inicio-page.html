@@ -59,13 +59,7 @@
                     <li>
                         <a class="inicio__proposta" [routerLink]="['/propostas', item.proposta.id]">
                             <span class="lista__titulo">{{ item.proposta.tema }}</span>
-                            <span class="lista__detalhe">
-                                <span
-                                    [class.inicio__prazo--perto]="tomPrazo(item.proposta.prazo) === 'perto'"
-                                    [class.inicio__prazo--vencido]="tomPrazo(item.proposta.prazo) === 'vencido'"
-                                    >{{ descreverPrazo(item.proposta.prazo) }}</span
-                                >
-                            </span>
+                            <span class="lista__detalhe">{{ item.proposta.genero }}</span>
                             <span class="progresso" aria-hidden="true">
                                 <span class="progresso__barra" [style.width.%]="item.porcentagem"></span>
                             </span>
@@ -80,7 +74,7 @@
             <app-estado-vazio
                 icone="proposta"
                 titulo="Nenhuma proposta aberta"
-                texto="Organize as redações por proposta: tema, gênero e prazo."
+                texto="Organize as redações por proposta: tema e gênero."
             >
                 @if (!admin()) {
                     <a class="botao botao--pequeno" routerLink="/propostas">Criar proposta</a>

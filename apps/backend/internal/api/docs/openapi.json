@@ -665,7 +665,7 @@
           "201": { "description": "Proposta criada (aberta).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Proposta" } } } },
           "401": { "$ref": "#/components/responses/NaoAutenticado" },
           "403": { "$ref": "#/components/responses/SemPermissao" },
-          "422": { "description": "`campos_obrigatorios`, `tema_invalido`, `genero_invalido`, `prazo_invalido` ou `enunciado_longo`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
+          "422": { "description": "`campos_obrigatorios`, `tema_invalido`, `genero_invalido` ou `enunciado_longo`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
         }
       }
     },
@@ -685,7 +685,7 @@
       "patch": {
         "tags": ["Propostas"],
         "summary": "Alterar, encerrar ou reabrir proposta",
-        "description": "Só `professor`. Só os campos enviados mudam; `prazo: null` remove o prazo; `encerrada: true` impede novas importações.",
+        "description": "Só `professor`. Só os campos enviados mudam; `encerrada: true` impede novas importações.",
         "operationId": "alterarProposta",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EntradaProposta" } } } },
         "responses": {
@@ -1005,13 +1005,12 @@
       },
       "Proposta": {
         "type": "object",
-        "required": ["id", "tema", "genero", "enunciado", "prazo", "encerrada", "modalidade", "criado_por", "criado_em", "atualizado_em", "contagem"],
+        "required": ["id", "tema", "genero", "enunciado", "encerrada", "modalidade", "criado_por", "criado_em", "atualizado_em", "contagem"],
         "properties": {
           "id": { "type": "string" },
           "tema": { "type": "string" },
           "genero": { "type": "string" },
           "enunciado": { "type": "string" },
-          "prazo": { "type": "string", "format": "date", "nullable": true, "description": "Informativo: não bloqueia importações." },
           "encerrada": { "type": "boolean" },
           "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Modalidade de correção das redações da proposta." },
           "criado_por": { "type": "string", "nullable": true },
@@ -1036,11 +1035,10 @@
           "tema": { "type": "string", "minLength": 3, "maxLength": 200 },
           "genero": { "type": "string", "enum": ["Dissertativo-argumentativo", "Narrativo", "Artigo de opinião", "Carta argumentativa", "Relato", "Outro"] },
           "enunciado": { "type": "string", "maxLength": 4000 },
-          "prazo": { "type": "string", "format": "date", "nullable": true },
           "encerrada": { "type": "boolean" },
           "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Ausente na criação: a modalidade padrão da configuração." }
         },
-        "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo", "prazo": "2026-12-10" }
+        "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo" }
       }
     }
   }

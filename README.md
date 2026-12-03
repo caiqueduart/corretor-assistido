@@ -70,7 +70,7 @@ Todas as telas usam o back-end:
 | Área                                                                | Perfil    | Rotas                                            |
 | ------------------------------------------------------------------- | --------- | ------------------------------------------------ |
 | Login e sessão                                                      | todos     | `/api/auth`, `/api/me`                           |
-| Propostas de redação (tema, gênero, prazo)                          | professor | `/api/propostas`                                 |
+| Propostas de redação (tema, gênero, modalidade)                     | professor | `/api/propostas`                                 |
 | Redações: importar, corrigir, validar, registrar, PDF da devolutiva | professor | `/api/textos` (`RedacoesHttpApi`)                |
 | Administração: usuários, configurações (modalidades), auditoria     | admin     | `/api/usuarios`, `/api/config`, `/api/auditoria` |
 | Correções: notas por critério e validação (ENEM e convencional) | professor | `/api/textos/{id}/notas` |

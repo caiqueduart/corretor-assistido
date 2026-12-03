@@ -29,7 +29,6 @@ export class PropostaFormulario implements OnInit {
         tema: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(200)]],
         genero: ['Dissertativo-argumentativo', Validators.required],
         enunciado: ['', Validators.maxLength(4000)],
-        prazo: [''],
         modalidade: [inject(ConfigService).modalidadePadrao() as Modalidade],
     });
 
@@ -41,7 +40,6 @@ export class PropostaFormulario implements OnInit {
                 tema: atual.tema,
                 genero: atual.genero,
                 enunciado: atual.enunciado,
-                prazo: atual.prazo ?? '',
                 modalidade: atual.modalidade,
             });
         }
@@ -59,7 +57,6 @@ export class PropostaFormulario implements OnInit {
             tema: valores.tema.trim(),
             genero: valores.genero,
             enunciado: valores.enunciado.trim(),
-            prazo: valores.prazo || null,
             modalidade: valores.modalidade,
         };
         const atual = this.proposta();

@@ -15,7 +15,7 @@ Prioridades: **Alta** (indispensável para o lançamento), **Média** (important
 | RF07 | O professor deve poder ajustar o resultado da IA antes de validá-lo.               | Alta       |
 | RF08 | O administrador deve cadastrar os professores e os demais usuários.                | Alta       |
 | RF09 | O professor deve gerar a devolutiva validada em PDF para entregar ao aluno.        | Alta       |
-| RF10 | O professor deve organizar as redações em propostas (tema, gênero, prazo).         | Média      |
+| RF10 | O professor deve organizar as redações em propostas (tema e gênero).               | Média      |
 | RF11 | A correção deve dar nota por critério, com justificativa, pontos a melhorar e sugestão, em duas modalidades: modelo ENEM (5 competências de 0 a 200, total até 1000) e convencional (gramática, coesão, coerência, argumentação, estrutura e clareza, de 0 a 10). | Alta       |
 | RF12 | O administrador deve definir a modalidade padrão das propostas e os critérios e pesos da correção convencional. | Média      |
 

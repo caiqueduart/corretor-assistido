@@ -68,19 +68,6 @@
                         <span class="proposta__tema">{{ proposta.tema }}</span>
 
                         <span class="proposta__rodape">
-                            <span
-                                class="proposta__prazo"
-                                [class.proposta__prazo--perto]="
-                                    !proposta.encerrada && tomPrazo(proposta.prazo) === 'perto'
-                                "
-                                [class.proposta__prazo--vencido]="
-                                    !proposta.encerrada && tomPrazo(proposta.prazo) === 'vencido'
-                                "
-                            >
-                                <app-icone nome="calendario" />
-                                {{ proposta.encerrada ? 'Encerrada' : descreverPrazo(proposta.prazo) }}
-                            </span>
-
                             @if (item.progresso.total) {
                                 <span class="proposta__contagem">
                                     @if (item.progresso.revisao) {

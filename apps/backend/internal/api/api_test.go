@@ -504,16 +504,15 @@ func TestPropostas(t *testing.T) {
 	admin := c.login("admin@escola.test", "senha-do-admin")
 	prof := novoProfessor(c, admin)
 
-	base := map[string]any{"tema": "A vida no campo", "genero": "Narrativo", "prazo": "2026-12-10"}
+	base := map[string]any{"tema": "A vida no campo", "genero": "Narrativo"}
 	exigir(t, c.chamar("POST", "/api/propostas", admin, base), 403, "admin criando proposta")
 	exigir(t, c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Ok", "genero": "Narrativo"}), 422, "tema curto")
 	exigir(t, c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Tema bom", "genero": "Poema"}), 422, "gênero inválido")
-	exigir(t, c.chamar("POST", "/api/propostas", prof, map[string]any{"tema": "Tema bom", "genero": "Narrativo", "prazo": "10/12/2026"}), 422, "prazo inválido")
 
 	r := c.chamar("POST", "/api/propostas", prof, base)
 	exigir(t, r, 201, "criar proposta")
 	id := r.corpo["id"].(string)
-	if r.corpo["prazo"] != "2026-12-10" || r.corpo["encerrada"] != false {
+	if _, tem := r.corpo["prazo"]; tem || r.corpo["encerrada"] != false {
 		t.Fatalf("proposta criada: %s", r.bruto)
 	}
 
@@ -548,9 +547,9 @@ func TestPropostas(t *testing.T) {
 	}
 
 	// Encerrar: não aceita novas redações; reabrir volta a aceitar.
-	r = c.chamar("PATCH", "/api/propostas/"+id, prof, map[string]any{"encerrada": true, "prazo": nil})
+	r = c.chamar("PATCH", "/api/propostas/"+id, prof, map[string]any{"encerrada": true})
 	exigir(t, r, 200, "encerrar")
-	if r.corpo["encerrada"] != true || r.corpo["prazo"] != nil {
+	if r.corpo["encerrada"] != true {
 		t.Fatalf("encerrar: %s", r.bruto)
 	}
 	r = c.chamar("POST", "/api/textos", prof, map[string]any{"aluno_codigo": "2026080002", "conteudo": "Texto.", "consentimento": true, "proposta_id": id})

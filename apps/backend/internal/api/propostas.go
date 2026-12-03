@@ -1,13 +1,11 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"corretor-textual/internal/dominio"
 	"corretor-textual/internal/store"
@@ -19,9 +17,7 @@ type entradaProposta struct {
 	Tema      *string `json:"tema"`
 	Genero    *string `json:"genero"`
 	Enunciado *string `json:"enunciado"`
-	// Prazo: "AAAA-MM-DD", "" ou null para remover. Ausente = não muda.
-	Prazo     json.RawMessage `json:"prazo"`
-	Encerrada *bool           `json:"encerrada"`
+	Encerrada *bool   `json:"encerrada"`
 	// Modalidade de correção: "enem" ou "convencional". Ausente na criação = a padrão da configuração.
 	Modalidade *string `json:"modalidade"`
 }
@@ -49,25 +45,6 @@ func validarProposta(in *entradaProposta) *erroValidacao {
 		in.Enunciado = &e
 	}
 	return nil
-}
-
-// lerPrazo interpreta o campo prazo: ausente (mudar=false), nulo/vazio (remover) ou data.
-func lerPrazo(bruto json.RawMessage) (prazo *string, mudar bool, erro *erroValidacao) {
-	if len(bruto) == 0 {
-		return nil, false, nil
-	}
-	var v *string
-	if err := json.Unmarshal(bruto, &v); err != nil {
-		return nil, true, invalido("prazo_invalido", "Informe o prazo como data (AAAA-MM-DD).")
-	}
-	if v == nil || strings.TrimSpace(*v) == "" {
-		return nil, true, nil
-	}
-	data := strings.TrimSpace(*v)
-	if _, err := time.Parse(time.DateOnly, data); err != nil {
-		return nil, true, invalido("prazo_invalido", "Informe o prazo como data (AAAA-MM-DD).")
-	}
-	return &data, true, nil
 }
 
 func (s *Servidor) listarPropostas(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
@@ -114,12 +91,7 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
 		return
 	}
-	prazo, _, e := lerPrazo(in.Prazo)
-	if e != nil {
-		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
-		return
-	}
-	p := dominio.Proposta{Tema: *in.Tema, Genero: *in.Genero, Prazo: prazo, CriadoPor: &u.ID}
+	p := dominio.Proposta{Tema: *in.Tema, Genero: *in.Genero, CriadoPor: &u.ID}
 	if in.Enunciado != nil {
 		p.Enunciado = *in.Enunciado
 	}
@@ -149,15 +121,7 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
 		return
 	}
-	prazo, mudarPrazo, e := lerPrazo(in.Prazo)
-	if e != nil {
-		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
-		return
-	}
 	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada, Modalidade: in.Modalidade}
-	if mudarPrazo {
-		alt.Prazo, alt.LimparPrazo = prazo, prazo == nil
-	}
 	id := r.PathValue("id")
 	p, err := s.st.AtualizarProposta(r.Context(), id, alt)
 	if err != nil {
@@ -165,7 +129,7 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		return
 	}
 	var mudou []string
-	for campo, presente := range map[string]bool{"tema": in.Tema != nil, "genero": in.Genero != nil, "enunciado": in.Enunciado != nil, "prazo": mudarPrazo} {
+	for campo, presente := range map[string]bool{"tema": in.Tema != nil, "genero": in.Genero != nil, "enunciado": in.Enunciado != nil} {
 		if presente {
 			mudou = append(mudou, campo)
 		}
