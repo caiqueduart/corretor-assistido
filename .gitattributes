@@ -1,0 +1,2 @@
+# Tudo em LF no repositório (o gofmt da CI recusa CRLF).
+* text=auto eol=lf
