@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { contarDecisoes } from '../../core/redacoes/analise';
-import { formatarNota, modalidadeDasNotas, totalNotas } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { Esqueleto } from '../../shared/esqueleto/esqueleto';
 import { EstadoVazio } from '../../shared/estado-vazio/estado-vazio';
@@ -68,18 +67,6 @@ export class InicioPage {
         const desde = Date.now() - SEMANA;
         const naSemana = grupos.devolvidas.filter((r) => r.enviadaEm && Date.parse(r.enviadaEm) >= desde).length;
         const falhas = grupos.aguardandoIa.filter((r) => r.erroCorrecao).length;
-        const media = (modalidade: 'enem' | 'convencional') => {
-            const valores = [...grupos.emRevisao, ...grupos.devolvidas]
-                .map((r) => r.notas ?? [])
-                .filter((notas) => notas.length && modalidadeDasNotas(notas) === modalidade)
-                .map((notas) => totalNotas(notas))
-                .filter((t) => t.completo)
-                .map((t) => t.valor);
-
-            return valores.length ? valores.reduce((s, v) => s + v, 0) / valores.length : null;
-        };
-        const enem = media('enem');
-        const convencional = media('convencional');
 
         return [
             {
@@ -88,17 +75,6 @@ export class InicioPage {
                 detalhe: 'esperando a decisão do professor',
                 icone: 'lapis',
                 link: '/redacoes',
-            },
-            {
-                rotulo: 'Média das notas',
-                valor: enem === null ? '—' : formatarNota(Math.round(enem), 1000),
-                detalhe:
-                    'no modelo ENEM (de 1000)' +
-                    (convencional === null
-                        ? ''
-                        : ` · convencional ${formatarNota(Math.round(convencional * 10) / 10, 10)}/10`),
-                icone: 'metricas',
-                link: '/correcoes',
             },
             {
                 rotulo: 'Aguardando a IA',

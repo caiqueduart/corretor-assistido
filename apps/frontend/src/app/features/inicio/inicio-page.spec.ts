@@ -52,7 +52,8 @@ describe('InicioPage', () => {
         const el = await montar('professor');
 
         expect(el.querySelector('h1')?.textContent).toContain('Ana');
-        expect(el.querySelectorAll('.kpi')).toHaveLength(4);
+        expect(el.querySelectorAll('.kpi')).toHaveLength(3);
+        expect(el.textContent).not.toContain('Média das notas');
         expect(el.textContent).toContain('Continue de onde parou');
         expect(el.querySelector('app-inicio-admin')).toBeNull();
     });

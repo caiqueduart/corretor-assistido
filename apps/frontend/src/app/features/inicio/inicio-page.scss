@@ -46,16 +46,13 @@
         padding: 0;
         list-style: none;
 
-        /* Quatro cards: 1, 2 ou 4 por linha conforme a largura da área (sem sobrar um sozinho). */
+        /* Três cards: um embaixo do outro na área estreita, os três lado a lado quando cabem
+           (sem a linha de 2 + 1, que deixaria um card sozinho). */
         &--kpi {
             grid-template-columns: minmax(0, 1fr);
 
-            @container kpis (width >= 28rem) {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            @container kpis (width >= 56rem) {
-                grid-template-columns: repeat(4, minmax(0, 1fr));
+            @container kpis (width >= 44rem) {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
             }
         }
 
