@@ -200,8 +200,6 @@ func decodificar(w http.ResponseWriter, r *http.Request, dst any, vazioOK bool) 
 
 // ---------- middleware ----------
 
-type chaveCtx struct{}
-
 // quem guarda o usuário da requisição para o registro de acesso.
 type quem struct{ id string }
 
@@ -230,7 +228,6 @@ func (s *Servidor) com(perfis []dominio.Perfil, h manipulador) http.Handler {
 		if q, ok := r.Context().Value(chaveQuem{}).(*quem); ok {
 			q.id = u.ID
 		}
-		r = r.WithContext(context.WithValue(r.Context(), chaveCtx{}, u))
 		h(w, r, u)
 	})
 }
