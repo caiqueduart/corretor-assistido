@@ -159,6 +159,8 @@ func MensagemProfessor(err error) string {
 		return "A IA recusou este texto. Corrija manualmente."
 	case errors.Is(err, ia.ErrFormato):
 		return "A IA respondeu fora do formato esperado. Tente de novo."
+	case errors.Is(err, ia.ErrCotaDiaria):
+		return "A cota diária gratuita da IA acabou. Ela volta em algumas horas (por volta das 5h)."
 	case errors.Is(err, ia.ErrLimite):
 		return "Muitas correções seguidas. Aguarde um minuto e tente de novo."
 	case errors.Is(err, ia.ErrIndisponivel):

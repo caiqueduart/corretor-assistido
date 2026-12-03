@@ -150,6 +150,9 @@ func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time
 		msg := mensagemErroChat(res.StatusCode, dados)
 		baixa := strings.ToLower(msg)
 		switch {
+		case res.StatusCode == http.StatusTooManyRequests && strings.Contains(baixa, "per day"):
+			// Cota do dia (plano grátis do Gemini): tentar de novo só gasta tempo.
+			return "", -1, fmt.Errorf("%w: %w (%s)", ErrLimite, ErrCotaDiaria, msg)
 		case res.StatusCode == http.StatusTooManyRequests:
 			espera := retryAfter(res.Header.Get("retry-after"))
 			if espera == 0 {

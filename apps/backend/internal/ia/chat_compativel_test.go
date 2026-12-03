@@ -86,6 +86,8 @@ func TestErros(t *testing.T) {
 		chamadas int32
 	}{
 		{"limite", 429, `{"error":{"message":"Rate limit reached","type":"tokens"}}`, ErrLimite, 2},
+		// cota do dia esgotada: não adianta repetir
+		{"cota diaria", 429, `[{"error":{"code":429,"message":"Quota exceeded: Generate content requests per day limit exceeded on Free Tier."}}]`, ErrCotaDiaria, 1},
 		{"indisponivel", 503, `{"error":{"message":"over capacity"}}`, ErrIndisponivel, 2},
 		{"esquema", 400, `{"error":{"message":"Generated JSON does not match the expected schema.","code":"json_validate_failed"}}`, ErrFormato, 2},
 		{"chave", 401, `{"error":{"message":"Invalid API Key"}}`, ErrConfiguracao, 1},

@@ -41,6 +41,7 @@ var (
 	ErrRecusa         = errors.New("a IA recusou este texto")
 	ErrFormato        = errors.New("a IA respondeu fora do formato esperado")
 	ErrLimite         = errors.New("limite de uso da IA atingido")
+	ErrCotaDiaria     = errors.New("cota diária da IA esgotada")
 	ErrIndisponivel   = errors.New("a IA está indisponível no momento")
 	ErrConfiguracao   = errors.New("a chave ou o modelo da IA estão incorretos")
 	ErrTextoMuitoLong = errors.New("o texto é longo demais para uma correção")
