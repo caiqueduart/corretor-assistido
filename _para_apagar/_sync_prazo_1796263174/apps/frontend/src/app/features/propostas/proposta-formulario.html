@@ -1,0 +1,75 @@
+<form class="formulario" [formGroup]="formulario" (ngSubmit)="salvar()" novalidate>
+    <header class="formulario__cabecalho">
+        <h2 class="formulario__titulo" id="titulo-proposta">
+            {{ nova() ? 'Nova proposta de redação' : 'Editar proposta' }}
+        </h2>
+        <p class="formulario__subtitulo">O tema e as orientações que os alunos vão seguir.</p>
+    </header>
+
+    <div class="formulario__corpo">
+        <div class="campo">
+            <label for="proposta-tema">Tema</label>
+            <input
+                id="proposta-tema"
+                formControlName="tema"
+                autocomplete="off"
+                placeholder="Ex.: Os desafios da mobilidade no campo"
+            />
+            @if (formulario.controls.tema.touched && formulario.controls.tema.invalid) {
+                <p class="campo__erro">Informe um tema de 3 a 200 caracteres.</p>
+            }
+        </div>
+
+        <div class="campo">
+            <label for="proposta-genero">Gênero textual</label>
+            <select id="proposta-genero" formControlName="genero">
+                @for (genero of generos(); track genero) {
+                    <option [value]="genero">{{ genero }}</option>
+                }
+            </select>
+        </div>
+
+        <div class="campo">
+            <label for="proposta-enunciado">Enunciado <span class="formulario__opcional">(opcional)</span></label>
+            <textarea
+                id="proposta-enunciado"
+                rows="5"
+                formControlName="enunciado"
+                placeholder="Orientações, textos motivadores ou critérios combinados com os alunos."
+            ></textarea>
+        </div>
+
+        <fieldset class="formulario__modalidades">
+            <legend class="campo__rotulo">Modalidade de correção</legend>
+            <label class="escolha">
+                <input type="radio" value="enem" formControlName="modalidade" />
+                <span class="escolha__textos">
+                    <span class="escolha__titulo">Modelo ENEM</span>
+                    <span class="escolha__dica"
+                        >5 competências de 0 a 200, nota até 1000. Texto de 20 a 30 linhas.</span
+                    >
+                </span>
+            </label>
+            <label class="escolha">
+                <input type="radio" value="convencional" formControlName="modalidade" />
+                <span class="escolha__textos">
+                    <span class="escolha__titulo">Correção convencional</span>
+                    <span class="escolha__dica">
+                        Gramática, coesão, coerência, argumentação, estrutura e clareza, de 0 a 10.
+                    </span>
+                </span>
+            </label>
+        </fieldset>
+
+        @if (erro(); as mensagem) {
+            <p class="aviso aviso--erro" role="alert">{{ mensagem }}</p>
+        }
+    </div>
+
+    <footer class="formulario__acoes">
+        <button class="botao botao--discreto" type="button" (click)="cancelado.emit()">Cancelar</button>
+        <button class="botao botao--primario" type="submit" [disabled]="salvando()">
+            {{ salvando() ? 'Salvando…' : nova() ? 'Criar proposta' : 'Salvar' }}
+        </button>
+    </footer>
+</form>

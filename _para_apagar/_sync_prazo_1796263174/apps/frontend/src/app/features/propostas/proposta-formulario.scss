@@ -1,0 +1,67 @@
+.formulario {
+    display: grid;
+
+    &__cabecalho {
+        padding: var(--space-5) var(--space-6) 0;
+    }
+
+    &__titulo {
+        font-size: var(--text-lg);
+        font-weight: var(--weight-semibold);
+    }
+
+    &__subtitulo {
+        color: var(--text-muted);
+    }
+
+    &__corpo {
+        display: grid;
+        gap: var(--space-4);
+        padding: var(--space-5) var(--space-6);
+    }
+
+    &__modalidades {
+        display: grid;
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        border: 0;
+
+        @media (width >= 640px) {
+            grid-template-columns: 1fr 1fr;
+
+            legend {
+                grid-column: 1 / -1;
+            }
+        }
+
+        legend {
+            margin-bottom: var(--space-1);
+        }
+
+        .escolha {
+            padding: var(--space-3);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+
+            &:has(input:checked) {
+                border-color: var(--primary);
+                background: var(--primary-soft);
+            }
+        }
+    }
+
+    &__opcional {
+        color: var(--text-muted);
+        font-weight: var(--weight-regular);
+    }
+
+    &__acoes {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--space-2);
+        padding: var(--space-4) var(--space-6);
+        border-top: 1px solid var(--border);
+        background: var(--surface-muted);
+    }
+}
