@@ -1,14 +1,5 @@
-//go:build defeitos
-
-// Testes que reproduzem defeitos conhecidos (D1 e D2 em docs/leitura-de-codigo.md).
-//
-// Eles descrevem o comportamento CORRETO e, na versão 1.0.0, FALHAM. Ficam atrás da
-// tag "defeitos" para não derrubar a pipeline. Para reproduzir:
-//
-//	go test -tags defeitos -run 'Defeito' ./internal/api/
-//
-// O PR que corrigir cada defeito deve remover a linha "//go:build defeitos" (ou mover o
-// teste para api_test.go), de modo que ele passe a rodar sempre.
+// Testes de regressão dos defeitos D1 e D2 (docs/leitura-de-codigo.md). Eles reproduziam os
+// defeitos na versão 1.0.0 e agora garantem que continuem corrigidos.
 package api
 
 import (
@@ -79,7 +70,7 @@ func statusDoTexto(t *testing.T, c cliente, token, id string) string {
 
 // D1: se a busca da proposta falha depois de IniciarCorrecao, o texto não pode ficar
 // preso em "corrigindo" (o professor só conseguiria corrigir de novo reiniciando o servidor).
-func TestDefeitoD1_FalhaAoBuscarPropostaNaoPrendeOTextoEmCorrigindo(t *testing.T) {
+func TestD1_FalhaAoBuscarPropostaNaoPrendeOTextoEmCorrigindo(t *testing.T) {
 	c, st, db, prof := ambienteComBanco(t, novaIAFalsa())
 
 	p, err := st.CriarProposta(context.Background(), dominio.Proposta{Tema: "Tema", Genero: "Dissertativo", Enunciado: "E", Modalidade: dominio.ModalidadeConvencional})
@@ -107,7 +98,7 @@ func TestDefeitoD1_FalhaAoBuscarPropostaNaoPrendeOTextoEmCorrigindo(t *testing.T
 }
 
 // D2: se a correção da IA dá certo mas a gravação falha, a métrica não pode contar sucesso.
-func TestDefeitoD2_MetricaNaoContaSucessoQuandoAGravacaoFalha(t *testing.T) {
+func TestD2_MetricaNaoContaSucessoQuandoAGravacaoFalha(t *testing.T) {
 	var db *sql.DB
 	var id string
 	gancho := &iaGancho{iaFalsa: novaIAFalsa()}

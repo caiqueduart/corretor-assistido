@@ -342,12 +342,13 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 		s.falhaStore(w, r, err, "Texto")
 		return
 	}
-	// Com a avaliação do ENEM ligada na proposta, a correção também sugere as notas.
 	// A correção também sugere as notas da modalidade (ENEM ou convencional); o tema ajuda a avaliar.
 	tema := ""
 	if t.PropostaID != nil {
 		p, err := s.st.BuscarProposta(r.Context(), *t.PropostaID)
 		if err != nil {
+			// O texto já foi marcado como "corrigindo": devolve ao estado anterior para não ficar preso.
+			s.falharCorrecao(t.ID, "Não foi possível iniciar a correção. Tente de novo.")
 			s.falhaInterna(w, r, err)
 			return
 		}
@@ -413,8 +414,7 @@ func (s *Servidor) executarCorrecao(t dominio.Texto, cfg dominio.Configuracao, t
 		s.registrarFalhaDaIA(t.ID, modelo, inicio, err)
 		return
 	}
-	s.obs.Correcao(modelo, true, time.Since(inicio))
-	s.gravarCorrecao(t, u, modelo, res, dur)
+	s.gravarCorrecao(t, u, modelo, res, inicio)
 }
 
 // entrarNaFila ocupa uma vaga das correções simultâneas. Devolve a função que a libera, ou
@@ -452,13 +452,17 @@ func (s *Servidor) registrarFalhaDaIA(textoID, modelo string, inicio time.Time, 
 }
 
 // gravarCorrecao salva o resultado da IA, coloca o texto em revisão e registra a auditoria.
-func (s *Servidor) gravarCorrecao(t dominio.Texto, u dominio.Usuario, modelo string, res corretor.Resultado, dur time.Duration) {
+// A métrica de sucesso só conta depois da gravação: se ela falhar, a correção conta como erro.
+func (s *Servidor) gravarCorrecao(t dominio.Texto, u dominio.Usuario, modelo string, res corretor.Resultado, inicio time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), prazoGravacao)
 	defer cancel()
+	dur := time.Since(inicio).Round(time.Millisecond)
 	err := s.st.SalvarCorrecao(ctx, t.ID, store.ResultadoCorrecao{
 		Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
 		Comentario: res.Comentario, Descartados: res.Descartados, Notas: res.Notas,
 	})
+	// Texto excluído no meio da correção não é falha da IA: a correção em si deu certo.
+	s.obs.Correcao(modelo, err == nil || errors.Is(err, store.ErrNaoEncontrado), time.Since(inicio))
 	if errors.Is(err, store.ErrNaoEncontrado) {
 		s.log.Info("texto excluído durante a correção", "texto", t.ID)
 		return
