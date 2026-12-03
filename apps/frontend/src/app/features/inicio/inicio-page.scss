@@ -35,6 +35,10 @@
         align-items: flex-start;
     }
 
+    &__kpis {
+        container: kpis / inline-size;
+    }
+
     &__grade {
         display: grid;
         gap: var(--space-4);
@@ -42,8 +46,17 @@
         padding: 0;
         list-style: none;
 
+        /* Quatro cards: 1, 2 ou 4 por linha conforme a largura da área (sem sobrar um sozinho). */
         &--kpi {
-            grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+            grid-template-columns: minmax(0, 1fr);
+
+            @container kpis (width >= 28rem) {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            @container kpis (width >= 56rem) {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
         }
 
         &--principal {

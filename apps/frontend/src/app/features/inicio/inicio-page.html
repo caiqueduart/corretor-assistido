@@ -11,13 +11,15 @@
         <button class="botao botao--pequeno" type="button" (click)="redacoes.carregar()">Tentar de novo</button>
     </div>
 } @else if (!redacoes.carregado()) {
-    <div class="inicio__grade inicio__grade--kpi">
-        @for (_ of [1, 2, 3]; track $index) {
-            <div class="cartao"><app-esqueleto [quantidade]="2" /></div>
-        }
+    <div class="inicio__kpis">
+        <div class="inicio__grade inicio__grade--kpi">
+            @for (_ of [1, 2, 3, 4]; track $index) {
+                <div class="cartao"><app-esqueleto [quantidade]="2" /></div>
+            }
+        </div>
     </div>
 } @else {
-    <section aria-label="Indicadores">
+    <section class="inicio__kpis" aria-label="Indicadores">
         <ul class="inicio__grade inicio__grade--kpi" role="list">
             @for (indicador of indicadores(); track indicador.rotulo) {
                 <li>

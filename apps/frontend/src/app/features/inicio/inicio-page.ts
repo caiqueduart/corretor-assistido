@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { contarDecisoes } from '../../core/redacoes/analise';
-import { formatarNota, modalidadeDasNotas, notasPendentes, totalNotas } from '../../core/redacoes/redacao.model';
+import { formatarNota, modalidadeDasNotas, totalNotas } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { Esqueleto } from '../../shared/esqueleto/esqueleto';
 import { EstadoVazio } from '../../shared/estado-vazio/estado-vazio';
@@ -68,7 +68,6 @@ export class InicioPage {
         const desde = Date.now() - SEMANA;
         const naSemana = grupos.devolvidas.filter((r) => r.enviadaEm && Date.parse(r.enviadaEm) >= desde).length;
         const falhas = grupos.aguardandoIa.filter((r) => r.erroCorrecao).length;
-        const aValidar = grupos.emRevisao.filter((r) => notasPendentes(r) > 0).length;
         const media = (modalidade: 'enem' | 'convencional') => {
             const valores = [...grupos.emRevisao, ...grupos.devolvidas]
                 .map((r) => r.notas ?? [])
@@ -89,14 +88,6 @@ export class InicioPage {
                 detalhe: 'esperando a decisão do professor',
                 icone: 'lapis',
                 link: '/redacoes',
-            },
-            {
-                rotulo: 'Notas a validar',
-                valor: aValidar,
-                detalhe: aValidar ? 'redações com notas da IA para conferir' : 'todas as notas conferidas',
-                icone: 'selo',
-                link: '/correcoes',
-                atencao: aValidar > 0,
             },
             {
                 rotulo: 'Média das notas',
