@@ -57,7 +57,6 @@ export class RevisaoPage {
     protected readonly selecionadoId = signal<string | null>(null);
     protected readonly visao = signal<Visao>('texto');
     /** Mostra a devolutiva como o aluno vai receber, no lugar da área de trabalho. */
-    protected readonly previa = signal(false);
     protected readonly confirmandoEnvio = signal(false);
     protected readonly erro = signal<string | null>(null);
 
@@ -217,7 +216,6 @@ export class RevisaoPage {
 
     /** Leva à etapa (correções ou notas) a partir do resumo do topo. */
     protected irPara(visao: Visao): void {
-        this.previa.set(false);
         this.visao.set(visao);
         document.querySelector('.trabalho')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
@@ -256,7 +254,6 @@ export class RevisaoPage {
         if (
             this.redacao()?.status !== 'em-revisao' ||
             this.visao() !== 'texto' ||
-            this.previa() ||
             evento.ctrlKey ||
             evento.metaKey ||
             evento.altKey ||

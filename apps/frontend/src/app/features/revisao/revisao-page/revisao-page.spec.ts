@@ -41,16 +41,10 @@ describe('RevisaoPage: área de trabalho da correção', () => {
         )!;
         expect(registrar.disabled).toBe(true);
 
-        // A etapa Recado traz o campo do recado; a prévia troca a área de trabalho pela devolutiva.
+        // A etapa Recado traz o campo do recado; a devolutiva só aparece depois de registrada.
         etapas[2].click();
         fixture.detectChanges();
         expect(el.querySelector('#campo-recado')).not.toBeNull();
-
-        [...el.querySelectorAll<HTMLButtonElement>('.trabalho__rodape button')]
-            .find((b) => b.textContent?.includes('Prévia'))!
-            .click();
-        fixture.detectChanges();
-        expect(el.querySelector('.trabalho')).toBeNull();
-        expect(el.querySelector('app-devolutiva')).not.toBeNull();
+        expect(el.querySelector('app-devolutiva')).toBeNull();
     });
 });

@@ -115,238 +115,215 @@
 
     @switch (atual.status) {
         @case ('em-revisao') {
-            @if (previa()) {
-                <div class="previa">
-                    <p class="previa__aviso">
-                        <app-icone nome="olho" />
-                        Prévia: é assim que o aluno vai receber a devolutiva, depois de registrada.
-                    </p>
-                    <button class="botao botao--pequeno" type="button" (click)="previa.set(false)">
-                        <app-icone nome="voltar" />
-                        Voltar à correção
-                    </button>
-                </div>
+            <div class="trabalho">
+                <article class="trabalho__folha" aria-label="Texto do aluno">
+                    <app-texto-marcado
+                        [conteudo]="atual.conteudo"
+                        [apontamentos]="atual.apontamentos"
+                        [selecionadoId]="selecionadoId()"
+                        [limite]="limiteLinhas()"
+                        (selecionar)="selecionar($event, true)"
+                    />
 
-                <app-devolutiva [redacao]="atual" />
-            } @else {
-                <div class="trabalho">
-                    <article class="trabalho__folha" aria-label="Texto do aluno">
-                        <app-texto-marcado
-                            [conteudo]="atual.conteudo"
-                            [apontamentos]="atual.apontamentos"
-                            [selecionadoId]="selecionadoId()"
-                            [limite]="limiteLinhas()"
-                            (selecionar)="selecionar($event, true)"
-                        />
+                    <ul class="legenda" aria-label="Legenda">
+                        <li class="legenda__item legenda__item--lapis">IA sugeriu</li>
+                        <li class="legenda__item legenda__item--caneta">Você validou</li>
+                        <li class="legenda__item legenda__item--recusa">Você recusou</li>
+                    </ul>
+                </article>
 
-                        <ul class="legenda" aria-label="Legenda">
-                            <li class="legenda__item legenda__item--lapis">IA sugeriu</li>
-                            <li class="legenda__item legenda__item--caneta">Você validou</li>
-                            <li class="legenda__item legenda__item--recusa">Você recusou</li>
-                        </ul>
-                    </article>
-
-                    <aside class="trabalho__painel" aria-label="Correção">
-                        <div class="etapas" role="tablist" aria-label="Etapas da correção">
-                            @for (etapa of etapas(); track etapa.id; let i = $index) {
-                                <button
-                                    class="etapas__aba"
-                                    type="button"
-                                    role="tab"
-                                    [attr.aria-selected]="visao() === etapa.id"
-                                    (click)="visao.set(etapa.id)"
+                <aside class="trabalho__painel" aria-label="Correção">
+                    <div class="etapas" role="tablist" aria-label="Etapas da correção">
+                        @for (etapa of etapas(); track etapa.id; let i = $index) {
+                            <button
+                                class="etapas__aba"
+                                type="button"
+                                role="tab"
+                                [attr.aria-selected]="visao() === etapa.id"
+                                (click)="visao.set(etapa.id)"
+                            >
+                                <span
+                                    class="etapas__marca"
+                                    [class.etapas__marca--feita]="etapa.feita"
+                                    aria-hidden="true"
                                 >
-                                    <span
-                                        class="etapas__marca"
-                                        [class.etapas__marca--feita]="etapa.feita"
-                                        aria-hidden="true"
-                                    >
-                                        @if (etapa.feita) {
-                                            <app-icone nome="aceitar" />
-                                        } @else {
-                                            {{ i + 1 }}
-                                        }
-                                    </span>
-                                    {{ etapa.rotulo }}
-                                    @if (etapa.pendentes) {
-                                        <span class="etapas__contador">{{ etapa.pendentes }}</span>
-                                    }
-                                </button>
-                            }
-                        </div>
-
-                        <div class="trabalho__conteudo">
-                            @switch (visao()) {
-                                @case ('texto') {
-                                    <div class="trabalho__topo">
-                                        <p class="trabalho__instrucao">
-                                            Clique numa marca no texto ou num item abaixo e decida: aceitar, ajustar ou
-                                            recusar.
-                                        </p>
-                                        @if (decisoes().pendentes) {
-                                            <div class="trabalho__lote">
-                                                <button
-                                                    class="botao botao--pequeno"
-                                                    type="button"
-                                                    [disabled]="ocupada()"
-                                                    (click)="decidirPendentes('aceita')"
-                                                >
-                                                    <app-icone nome="aceitar" />
-                                                    Aceitar
-                                                    {{
-                                                        decisoes().pendentes === 1
-                                                            ? 'a restante'
-                                                            : 'as ' + decisoes().pendentes
-                                                    }}
-                                                </button>
-                                                <button
-                                                    class="botao botao--discreto botao--pequeno"
-                                                    type="button"
-                                                    [disabled]="ocupada()"
-                                                    (click)="decidirPendentes('recusada')"
-                                                >
-                                                    Recusar
-                                                    {{ decisoes().pendentes === 1 ? 'a restante' : 'as restantes' }}
-                                                </button>
-                                            </div>
-                                        }
-                                    </div>
-
-                                    @for (apontamento of atual.apontamentos; track apontamento.id; let i = $index) {
-                                        <app-apontamento-item
-                                            [attr.id]="'apontamento-' + apontamento.id"
-                                            [apontamento]="apontamento"
-                                            [numero]="i + 1"
-                                            [selecionado]="apontamento.id === selecionadoId()"
-                                            (selecionar)="selecionar(apontamento.id)"
-                                            (decidir)="decidir(apontamento.id, $event)"
-                                        />
-                                    } @empty {
-                                        <p class="trabalho__vazio">
-                                            A IA não encontrou desvios no texto. Siga para as notas.
-                                        </p>
-                                    }
-
-                                    @if (atual.apontamentos.length) {
-                                        <p class="trabalho__atalhos">
-                                            Atalhos: <kbd>A</kbd> aceitar · <kbd>E</kbd> ajustar · <kbd>R</kbd> recusar
-                                            · <kbd>↑</kbd><kbd>↓</kbd> navegar
-                                        </p>
-                                    }
-                                }
-                                @case ('notas') {
-                                    @if (notas().length) {
-                                        <app-notas-avaliacao
-                                            class="trabalho__notas"
-                                            [notas]="notas()"
-                                            [ocupada]="ocupada()"
-                                            (validar)="validarNotas($event)"
-                                        />
+                                    @if (etapa.feita) {
+                                        <app-icone nome="aceitar" />
                                     } @else {
-                                        <div class="trabalho__topo">
-                                            <p class="trabalho__instrucao">
-                                                Esta redação foi corrigida antes das notas por
-                                                {{ atual.modalidade === 'enem' ? 'competência do ENEM' : 'critério' }}.
-                                                Peça uma nova correção para a IA sugerir as notas (as decisões já
-                                                tomadas serão refeitas).
-                                            </p>
+                                        {{ i + 1 }}
+                                    }
+                                </span>
+                                {{ etapa.rotulo }}
+                                @if (etapa.pendentes) {
+                                    <span class="etapas__contador">{{ etapa.pendentes }}</span>
+                                }
+                            </button>
+                        }
+                    </div>
+
+                    <div class="trabalho__conteudo">
+                        @switch (visao()) {
+                            @case ('texto') {
+                                <div class="trabalho__topo">
+                                    <p class="trabalho__instrucao">
+                                        Clique numa marca no texto ou num item abaixo e decida: aceitar, ajustar ou
+                                        recusar.
+                                    </p>
+                                    @if (decisoes().pendentes) {
+                                        <div class="trabalho__lote">
                                             <button
                                                 class="botao botao--pequeno"
                                                 type="button"
                                                 [disabled]="ocupada()"
-                                                (click)="corrigirDeNovo()"
+                                                (click)="decidirPendentes('aceita')"
                                             >
-                                                <app-icone nome="lapis" />
-                                                Corrigir de novo
+                                                <app-icone nome="aceitar" />
+                                                Aceitar
+                                                {{
+                                                    decisoes().pendentes === 1
+                                                        ? 'a restante'
+                                                        : 'as ' + decisoes().pendentes
+                                                }}
+                                            </button>
+                                            <button
+                                                class="botao botao--discreto botao--pequeno"
+                                                type="button"
+                                                [disabled]="ocupada()"
+                                                (click)="decidirPendentes('recusada')"
+                                            >
+                                                Recusar
+                                                {{ decisoes().pendentes === 1 ? 'a restante' : 'as restantes' }}
                                             </button>
                                         </div>
                                     }
+                                </div>
+
+                                @for (apontamento of atual.apontamentos; track apontamento.id; let i = $index) {
+                                    <app-apontamento-item
+                                        [attr.id]="'apontamento-' + apontamento.id"
+                                        [apontamento]="apontamento"
+                                        [numero]="i + 1"
+                                        [selecionado]="apontamento.id === selecionadoId()"
+                                        (selecionar)="selecionar(apontamento.id)"
+                                        (decidir)="decidir(apontamento.id, $event)"
+                                    />
+                                } @empty {
+                                    <p class="trabalho__vazio">
+                                        A IA não encontrou desvios no texto. Siga para as notas.
+                                    </p>
                                 }
-                                @default {
+
+                                @if (atual.apontamentos.length) {
+                                    <p class="trabalho__atalhos">
+                                        Atalhos: <kbd>A</kbd> aceitar · <kbd>E</kbd> ajustar · <kbd>R</kbd> recusar
+                                        · <kbd>↑</kbd><kbd>↓</kbd> navegar
+                                    </p>
+                                }
+                            }
+                            @case ('notas') {
+                                @if (notas().length) {
+                                    <app-notas-avaliacao
+                                        class="trabalho__notas"
+                                        [notas]="notas()"
+                                        [ocupada]="ocupada()"
+                                        (validar)="validarNotas($event)"
+                                    />
+                                } @else {
                                     <div class="trabalho__topo">
-                                        <label class="trabalho__rotulo" for="campo-recado">Recado para o aluno</label>
                                         <p class="trabalho__instrucao">
-                                            Aparece no topo da devolutiva. Comece por um ponto forte do texto.
+                                            Esta redação foi corrigida antes das notas por
+                                            {{ atual.modalidade === 'enem' ? 'competência do ENEM' : 'critério' }}.
+                                            Peça uma nova correção para a IA sugerir as notas (as decisões já
+                                            tomadas serão refeitas).
                                         </p>
-                                        <textarea
-                                            class="trabalho__recado"
-                                            id="campo-recado"
-                                            rows="6"
-                                            [value]="atual.comentarioProfessor"
-                                            (blur)="salvarComentario(campoRecado.value)"
-                                            #campoRecado
-                                        ></textarea>
-                                        @if (atual.comentarioIa && atual.comentarioIa === atual.comentarioProfessor) {
-                                            <p class="trabalho__instrucao">
-                                                Rascunho escrito pela IA. Edite à vontade.
-                                            </p>
-                                        }
+                                        <button
+                                            class="botao botao--pequeno"
+                                            type="button"
+                                            [disabled]="ocupada()"
+                                            (click)="corrigirDeNovo()"
+                                        >
+                                            <app-icone nome="lapis" />
+                                            Corrigir de novo
+                                        </button>
                                     </div>
                                 }
                             }
-                        </div>
-
-                        <footer class="trabalho__rodape">
-                            @if (confirmandoEnvio()) {
-                                <p class="trabalho__progresso">
-                                    Registrar a devolutiva de <strong>{{ atual.aluno }}</strong>? Ela terá
-                                    {{ validados() === 1 ? '1 correção' : validados() + ' correções'
-                                    }}{{
-                                        notas().length
-                                            ? ', nota ' +
-                                              formatarNota(total().valor, total().maximo) +
-                                              '/' +
-                                              total().maximo
-                                            : ''
-                                    }}
-                                    e o seu recado, e não poderá mais ser alterada.
-                                </p>
-                                <div class="trabalho__acoes">
-                                    <button
-                                        class="botao botao--pequeno"
-                                        type="button"
-                                        (click)="confirmandoEnvio.set(false)"
-                                    >
-                                        Voltar
-                                    </button>
-                                    <button
-                                        class="botao botao--primario botao--pequeno"
-                                        type="button"
-                                        [disabled]="ocupada()"
-                                        (click)="enviar()"
-                                    >
-                                        <app-icone nome="selo" />
-                                        Confirmar registro
-                                    </button>
-                                </div>
-                            } @else {
-                                <p class="trabalho__progresso" [class.trabalho__progresso--pronto]="!pendencias()">
-                                    {{ pendencias() ?? 'Tudo pronto para registrar a devolutiva.' }}
-                                </p>
-                                <div class="trabalho__acoes">
-                                    <button
-                                        class="botao botao--discreto botao--pequeno"
-                                        type="button"
-                                        (click)="previa.set(true)"
-                                    >
-                                        <app-icone nome="olho" />
-                                        Prévia
-                                    </button>
-                                    <button
-                                        class="botao botao--primario botao--pequeno"
-                                        type="button"
-                                        [disabled]="!!pendencias()"
-                                        (click)="confirmandoEnvio.set(true)"
-                                    >
-                                        <app-icone nome="selo" />
-                                        Registrar devolutiva
-                                    </button>
+                            @default {
+                                <div class="trabalho__topo">
+                                    <label class="trabalho__rotulo" for="campo-recado">Recado para o aluno</label>
+                                    <p class="trabalho__instrucao">
+                                        Aparece no topo da devolutiva. Comece por um ponto forte do texto.
+                                    </p>
+                                    <textarea
+                                        class="trabalho__recado"
+                                        id="campo-recado"
+                                        rows="6"
+                                        [value]="atual.comentarioProfessor"
+                                        (blur)="salvarComentario(campoRecado.value)"
+                                        #campoRecado
+                                    ></textarea>
+                                    @if (atual.comentarioIa && atual.comentarioIa === atual.comentarioProfessor) {
+                                        <p class="trabalho__instrucao">
+                                            Rascunho escrito pela IA. Edite à vontade.
+                                        </p>
+                                    }
                                 </div>
                             }
-                        </footer>
-                    </aside>
-                </div>
-            }
+                        }
+                    </div>
+
+                    <footer class="trabalho__rodape">
+                        @if (confirmandoEnvio()) {
+                            <p class="trabalho__progresso">
+                                Registrar a devolutiva de <strong>{{ atual.aluno }}</strong>? Ela terá
+                                {{ validados() === 1 ? '1 correção' : validados() + ' correções'
+                                }}{{
+                                    notas().length
+                                        ? ', nota ' +
+                                          formatarNota(total().valor, total().maximo) +
+                                          '/' +
+                                          total().maximo
+                                        : ''
+                                }}
+                                e o seu recado, e não poderá mais ser alterada.
+                            </p>
+                            <div class="trabalho__acoes">
+                                <button
+                                    class="botao botao--pequeno"
+                                    type="button"
+                                    (click)="confirmandoEnvio.set(false)"
+                                >
+                                    Voltar
+                                </button>
+                                <button
+                                    class="botao botao--primario botao--pequeno"
+                                    type="button"
+                                    [disabled]="ocupada()"
+                                    (click)="enviar()"
+                                >
+                                    <app-icone nome="selo" />
+                                    Confirmar registro
+                                </button>
+                            </div>
+                        } @else {
+                            <p class="trabalho__progresso" [class.trabalho__progresso--pronto]="!pendencias()">
+                                {{ pendencias() ?? 'Tudo pronto para registrar a devolutiva.' }}
+                            </p>
+                            <div class="trabalho__acoes">
+                                <button
+                                    class="botao botao--primario botao--pequeno"
+                                    type="button"
+                                    [disabled]="!!pendencias()"
+                                    (click)="confirmandoEnvio.set(true)"
+                                >
+                                    <app-icone nome="selo" />
+                                    Registrar devolutiva
+                                </button>
+                            </div>
+                        }
+                    </footer>
+                </aside>
+            </div>
         }
 
         @case ('devolvida') {

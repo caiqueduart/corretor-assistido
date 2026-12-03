@@ -206,23 +206,3 @@
         line-height: 1.125rem;
     }
 }
-
-/* Prévia da devolutiva no lugar da área de trabalho. */
-.previa {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-radius: var(--raio);
-    background: var(--primary-soft);
-
-    &__aviso {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: var(--primary-soft-text);
-        font-size: var(--text-sm);
-    }
-}
