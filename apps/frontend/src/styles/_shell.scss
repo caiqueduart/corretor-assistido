@@ -73,16 +73,10 @@ app-root {
     }
 
     &__logo {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: none;
-        width: 2rem;
-        height: 2rem;
         border-radius: var(--radius-md);
-        background: #fff;
-        color: var(--primary-hover);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        box-shadow:
+            0 0 0 1px rgba(255, 255, 255, 0.25),
+            0 2px 8px rgba(0, 0, 0, 0.25);
     }
 
     &__marca {

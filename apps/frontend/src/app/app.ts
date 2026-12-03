@@ -11,6 +11,7 @@ import { Avisos } from './layout/avisos/avisos';
 import { Confirmacao } from './layout/confirmacao/confirmacao';
 import { Topbar } from './layout/topbar/topbar';
 import { Icone, NomeIcone } from './shared/icone/icone';
+import { Logo } from './shared/logo/logo';
 
 interface ItemNavegacao {
     readonly rota: string;
@@ -56,7 +57,7 @@ function lerPreferenciaMenu(): boolean {
 
 @Component({
     selector: 'app-root',
-    imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, Topbar, Avisos, Confirmacao],
+    imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, Logo, Topbar, Avisos, Confirmacao],
     templateUrl: './app.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

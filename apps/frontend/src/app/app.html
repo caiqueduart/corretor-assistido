@@ -4,7 +4,7 @@
     <div class="app" [attr.data-recolhido]="recolhido()">
         <aside class="sidebar" id="menu-principal" [attr.data-open]="menuAberto()" aria-label="Navegação principal">
             <a class="sidebar__brand" routerLink="/inicio">
-                <span class="sidebar__logo"><app-icone nome="lapis" /></span>
+                <app-logo class="sidebar__logo" />
                 <span class="sidebar__marca">
                     Corretor Assistido
                     <span class="sidebar__versao">POC 1.3</span>

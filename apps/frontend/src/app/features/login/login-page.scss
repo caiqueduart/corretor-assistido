@@ -1,145 +1,124 @@
-/* Login no padrão Atlas (layout.css: .login). */
+/* Login: fundo azul da marca, chamada à esquerda e o formulário num cartão. */
 :host {
     position: relative;
-    display: block;
+    display: flex;
+    flex-direction: column;
     min-height: 100dvh;
     overflow: hidden;
-    background: var(--bg);
+    background: var(--gradient-deep);
+    color: #fff;
 }
 
 .login {
-    &__bg {
+    /* Faixas de luz em arco, só decoração. */
+    &__fundo {
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background:
-            radial-gradient(40rem 30rem at 15% 10%, color-mix(in srgb, #3b82f6 28%, transparent), transparent 70%),
-            radial-gradient(36rem 28rem at 90% 90%, color-mix(in srgb, #1d4ed8 24%, transparent), transparent 70%),
-            radial-gradient(24rem 20rem at 85% 8%, color-mix(in srgb, #60a5fa 18%, transparent), transparent 70%);
 
+        &::before,
         &::after {
             content: '';
             position: absolute;
-            inset: 0;
-            background-image: radial-gradient(
-                circle,
-                color-mix(in srgb, var(--text) 9%, transparent) 1px,
-                transparent 1.5px
-            );
-            background-size: 10px 10px;
+            border-radius: 50%;
+            filter: blur(2px);
+        }
+
+        &::before {
+            top: -18rem;
+            left: -14rem;
+            width: 48rem;
+            height: 48rem;
+            border: 7rem solid color-mix(in srgb, #3b82f6 22%, transparent);
+            box-shadow: inset 0 0 6rem color-mix(in srgb, #60a5fa 18%, transparent);
+        }
+
+        &::after {
+            right: -16rem;
+            bottom: -22rem;
+            width: 44rem;
+            height: 44rem;
+            border: 6rem solid color-mix(in srgb, #6366f1 18%, transparent);
         }
     }
 
     &__main {
         position: relative;
         z-index: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100dvh;
-        padding: var(--space-8) var(--space-4);
-    }
-
-    &__card {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        flex: 1;
+        align-content: center;
+        align-items: center;
+        gap: var(--space-8);
         width: 100%;
-        max-width: 46rem;
-        overflow: hidden;
-        border-radius: var(--radius-xl);
-        background: var(--surface);
-        box-shadow:
-            0 1px 2px rgba(15, 23, 42, 0.06),
-            0 16px 40px -12px rgba(15, 23, 42, 0.18);
+        max-width: 68rem;
+        margin: 0 auto;
+        padding: var(--space-8) var(--space-4);
 
-        @media (width >= 48rem) {
-            grid-template-columns: 1fr 1fr;
-            min-height: 30.5rem;
+        @media (width >= 56rem) {
+            grid-template-columns: 1fr minmax(0, 26rem);
+            gap: 4rem;
+            padding: var(--space-8) var(--space-6);
         }
     }
 
-    &__aside {
-        display: none;
-
-        @media (width >= 48rem) {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: var(--space-2);
-            padding: var(--space-8) 2.25rem;
-            overflow: hidden;
-            background: var(--gradient-deep);
-
-            &::before {
-                content: '';
-                position: absolute;
-                top: -9rem;
-                right: -9rem;
-                width: 22rem;
-                height: 22rem;
-                border-radius: 50%;
-                background: radial-gradient(circle, rgba(96, 165, 250, 0.4), transparent 65%);
-            }
-
-            > * {
-                position: relative;
-            }
-        }
+    &__intro {
+        display: grid;
+        gap: var(--space-4);
+        max-width: 30rem;
     }
 
-    &__brand {
+    &__marca {
         display: flex;
         align-items: center;
         gap: var(--space-3);
-        color: #fff;
         font-size: var(--text-lg);
         font-weight: var(--weight-semibold);
-    }
 
-    &__mark {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 2.25rem;
-        height: 2.25rem;
-        border-radius: var(--radius-md);
-        background: #fff;
-        color: var(--primary-hover);
-    }
-
-    &__poc {
-        color: var(--sidebar-text);
-        font-size: var(--text-xs);
-    }
-
-    &__side {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        gap: var(--space-4);
-        width: 100%;
-        max-width: 28rem;
-        margin: 0 auto;
-        padding: var(--space-8) var(--space-6);
-
-        @media (width >= 48rem) {
-            padding: var(--space-8) 2.25rem;
+        @media (width >= 56rem) {
+            margin-bottom: var(--space-8);
         }
     }
 
-    &__title {
-        color: var(--text);
-        font-size: 1.5rem;
-        font-weight: var(--weight-semibold);
-        letter-spacing: -0.02em;
-        line-height: 1.25;
+    &__logo {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: var(--radius-md);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
     }
 
-    &__sub {
-        margin-top: var(--space-2);
+    &__titulo {
+        font-size: clamp(2rem, 5vw, 2.75rem);
+        font-weight: var(--weight-semibold);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+    }
+
+    &__chamada {
+        color: var(--sidebar-text);
+        font-size: var(--text-md);
+    }
+
+    &__cartao {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        width: 100%;
+        max-width: 28rem;
+        padding: var(--space-8) var(--space-6);
+        border-radius: var(--radius-xl);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 24px 60px -20px rgba(2, 6, 23, 0.6);
+
+        @media (width >= 56rem) {
+            padding: 2.25rem 2rem;
+        }
+    }
+
+    &__dica {
         color: var(--text-muted);
+        font-size: var(--text-sm);
     }
 
     &__senha {
@@ -165,11 +144,21 @@
     &__entrar {
         width: 100%;
         height: var(--control-lg);
+        margin-top: var(--space-2);
     }
 
-    &__foot {
+    &__esqueceu {
         color: var(--text-muted);
         font-size: var(--text-sm);
+        text-align: center;
+    }
+
+    &__rodape {
+        position: relative;
+        z-index: 1;
+        padding: var(--space-4);
+        color: var(--sidebar-text);
+        font-size: var(--text-xs);
         text-align: center;
     }
 }

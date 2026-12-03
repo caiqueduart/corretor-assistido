@@ -6,10 +6,11 @@ import { mensagemDeErro } from '../../core/api/erro-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { destinoSeguro } from '../../core/auth/guards';
 import { Icone } from '../../shared/icone/icone';
+import { Logo } from '../../shared/logo/logo';
 
 @Component({
     selector: 'app-login-page',
-    imports: [ReactiveFormsModule, Icone],
+    imports: [ReactiveFormsModule, Icone, Logo],
     templateUrl: './login-page.html',
     styleUrl: './login-page.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
