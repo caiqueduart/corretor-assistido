@@ -76,7 +76,7 @@ func (c *ChatCompativel) GerarJSON(ctx context.Context, p Pedido, destino any) e
 	nome, sistema, usuario, schema := p.Nome, p.Sistema, p.Usuario, p.Esquema
 	maxTok := c.MaxTokens
 	if maxTok <= 0 {
-		maxTok = 8000
+		maxTok = 16000 // apontamentos e notas vêm na mesma resposta
 	}
 	// O esquema vai também nas instruções: assim provedores que ignoram response_format
 	// ainda recebem o formato esperado.

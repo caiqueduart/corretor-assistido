@@ -1,5 +1,5 @@
 // Package corretor gera a correção de um texto com a IA: os apontamentos de
-// cada desvio e as notas sugeridas. A IA em si fica atrás do adaptador ia.Provedor.
+// cada desvio e as notas sugeridas, numa chamada só. A IA em si fica atrás do adaptador ia.Provedor.
 package corretor
 
 import (
@@ -31,8 +31,9 @@ type Bruto struct {
 
 // Resposta é a saída da IA na correção.
 type Resposta struct {
-	Apontamentos    []Bruto `json:"apontamentos"`
-	ComentarioGeral string  `json:"comentario_geral"`
+	Apontamentos    []Bruto     `json:"apontamentos"`
+	ComentarioGeral string      `json:"comentario_geral"`
+	Notas           []NotaBruta `json:"notas,omitempty"`
 }
 
 // Resultado é a correção pronta para gravar.
@@ -41,24 +42,34 @@ type Resultado struct {
 	Apontamentos []dominio.Apontamento
 	Comentario   string
 	Descartados  int
+	Notas        []dominio.Nota // sugestões: o professor valida cada uma
 }
 
-// Corrigir pede à IA os apontamentos do texto e localiza cada um.
-func (c *Corretor) Corrigir(ctx context.Context, texto string, criterios []string) (Resultado, error) {
-	if len([]rune(texto)) > MaxCaracteres {
+// Corrigir pede à IA, numa chamada só, os apontamentos, o comentário e as notas
+// do texto; localiza cada apontamento e leva as notas à escala da modalidade.
+func (c *Corretor) Corrigir(ctx context.Context, p Pedido, pesos map[string]int) (Resultado, error) {
+	if len([]rune(p.Texto)) > MaxCaracteres {
 		return Resultado{}, ia.ErrTextoMuitoLong
 	}
-	sistema, usuario := MontarPedido(texto, criterios)
+	sistema, usuario := MontarPedido(p)
 	var resp Resposta
-	if err := c.IA.GerarJSON(ctx, ia.Pedido{Nome: "correcao", Sistema: sistema, Usuario: usuario, Esquema: esquema(criterios)}, &resp); err != nil {
+	if err := c.IA.GerarJSON(ctx, ia.Pedido{Nome: "correcao", Sistema: sistema, Usuario: usuario, Esquema: esquema(p)}, &resp); err != nil {
 		return Resultado{}, err
 	}
-	aps, desc := Localizar(texto, resp.Apontamentos, criterios)
+	var notas []dominio.Nota
+	if len(p.Itens) > 0 {
+		var err error
+		if notas, err = NormalizarNotas(p.Modalidade, p.Itens, resp.Notas, pesos); err != nil {
+			return Resultado{}, err
+		}
+	}
+	aps, desc := Localizar(p.Texto, resp.Apontamentos, p.Criterios)
 	return Resultado{
-		Criterios:    append([]string(nil), criterios...),
+		Criterios:    append([]string(nil), p.Criterios...),
 		Apontamentos: aps,
 		Comentario:   strings.TrimSpace(resp.ComentarioGeral),
 		Descartados:  desc,
+		Notas:        notas,
 	}, nil
 }
 

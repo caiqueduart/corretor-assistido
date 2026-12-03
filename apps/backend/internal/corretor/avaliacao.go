@@ -1,7 +1,6 @@
 package corretor
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -16,31 +15,6 @@ type NotaBruta struct {
 	Justificativa string `json:"justificativa"`
 	Melhorar      string `json:"melhorar"`
 	Sugestao      string `json:"sugestao"`
-}
-
-// PedidoAvaliacao reúne o que a IA recebe para dar as notas. Só o texto, o tema e os itens:
-// matrícula e perfil do aluno nunca saem do servidor.
-type PedidoAvaliacao struct {
-	Modalidade string
-	Texto      string
-	Tema       string
-	Itens      []dominio.ItemAvaliacao
-}
-
-// Avaliar pede à IA a nota de cada item e a leva à escala da modalidade.
-// As notas chegam ao professor só como sugestão: ele valida cada uma.
-func (c *Corretor) Avaliar(ctx context.Context, p PedidoAvaliacao, pesos map[string]int) ([]dominio.Nota, error) {
-	if len(p.Itens) == 0 {
-		return nil, nil
-	}
-	sistema, usuario := MontarPedidoAvaliacao(p)
-	var out struct {
-		Notas []NotaBruta `json:"notas"`
-	}
-	if err := c.IA.GerarJSON(ctx, ia.Pedido{Nome: "avaliacao", Sistema: sistema, Usuario: usuario, Esquema: esquemaAvaliacao(p)}, &out); err != nil {
-		return nil, err
-	}
-	return NormalizarNotas(p.Modalidade, p.Itens, out.Notas, pesos)
 }
 
 // NormalizarNotas exige todos os itens e leva cada nota à escala da modalidade

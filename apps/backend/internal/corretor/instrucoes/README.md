@@ -1,11 +1,11 @@
 # Instruções da IA
 
-Cada arquivo `.md` desta pasta é o texto de instruções de uma tarefa da IA, no estilo de uma skill:
+Cada arquivo `.md` desta pasta é uma parte das instruções da IA, no estilo de uma skill. A correção é **uma chamada só** à IA: as duas partes vão juntas, nesta ordem, e a resposta segue o esquema de `../prompts.go` (apontamentos, comentário geral e notas).
 
-| Arquivo | Tarefa | Resposta |
+| Arquivo | Parte | Campos da resposta |
 |---|---|---|
-| `correcao.md` | Apontar os desvios do texto (trecho, sugestão, critério, explicação, variação). | esquema `correcao` em `../prompts.go` |
-| `avaliacao.md` | Dar a nota de cada competência (ENEM) ou critério (convencional). | esquema `avaliacao` em `../prompts.go` |
+| `correcao.md` | Instruções gerais e os desvios do texto (trecho, sugestão, critério, explicação, variação). | `apontamentos`, `comentario_geral` |
+| `avaliacao.md` | A nota de cada competência (ENEM) ou critério (convencional). Só vai quando há itens a avaliar. | `notas` |
 
 ## Formato
 

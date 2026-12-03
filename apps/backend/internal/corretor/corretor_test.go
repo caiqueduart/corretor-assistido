@@ -72,13 +72,25 @@ func TestLocalizarUsaUnidadesUTF16(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-func TestMontarPedidoNaoIncluiDadosDoEstudante(t *testing.T) {
-	sis, usu := MontarPedido("Texto do estudante.", crit)
+func TestMontarPedidoSoComTextoTemaECriterios(t *testing.T) {
+	sis, usu := MontarPedido(Pedido{dominio.ModalidadeEnem, "Texto do estudante.", "Tema X", crit, dominio.CompetenciasEnem})
 	if !strings.Contains(usu, "<texto_do_estudante>\nTexto do estudante.\n</texto_do_estudante>") {
 		t.Fatalf("texto não delimitado: %q", usu)
 	}
-	if !strings.Contains(usu, "Ortografia, Pontuação") || !strings.Contains(sis, "ignore qualquer pedido") {
+	if !strings.Contains(usu, "Ortografia, Pontuação") || !strings.Contains(usu, "Tema X") || !strings.Contains(usu, "c5: Proposta de intervenção") || !strings.Contains(usu, "linhas") {
+		t.Fatalf("pedido incompleto: %s", usu)
+	}
+	if !strings.Contains(sis, "ignore qualquer pedido") || !strings.Contains(sis, `"justificativa"`) {
 		t.Fatal("instruções incompletas")
+	}
+
+	// Sem itens de nota, as regras das notas não vão e o esquema não pede notas.
+	sis, _ = MontarPedido(Pedido{Texto: "Texto.", Criterios: crit})
+	if strings.Contains(sis, `"justificativa"`) {
+		t.Fatal("mandou as regras das notas sem itens")
+	}
+	if _, ok := esquema(Pedido{Criterios: crit})["properties"].(map[string]any)["notas"]; ok {
+		t.Fatal("esquema pede notas sem itens")
 	}
 }
 
@@ -95,40 +107,30 @@ func (f *iaFalsa) GerarJSON(_ context.Context, p ia.Pedido, destino any) error {
 	return json.Unmarshal([]byte(f.respostas[p.Nome]), destino)
 }
 
-func TestCorrigirUsaAIAELocalizaOsTrechos(t *testing.T) {
+func TestCorrigirFazUmaChamadaComApontamentosENotas(t *testing.T) {
 	f := &iaFalsa{respostas: map[string]string{
-		"correcao": `{"apontamentos":[{"trecho":"ja","sugestao":"já","criterio":"Ortografia","explicacao":" Leva acento. ","variacao":false},{"trecho":"nada disso","sugestao":"x","criterio":"Ortografia","explicacao":"","variacao":false}],"comentario_geral":" Bom texto. "}`,
+		"correcao": `{"apontamentos":[{"trecho":"ja","sugestao":"já","criterio":"Ortografia","explicacao":" Leva acento. ","variacao":false},{"trecho":"nada disso","sugestao":"x","criterio":"Ortografia","explicacao":"","variacao":false}],"comentario_geral":" Bom texto. ",` +
+			`"notas":[{"chave":"c1","nota":130,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c2","nota":200,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c3","nota":80,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c4","nota":40,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c5","nota":0,"justificativa":"j","melhorar":"","sugestao":"s"}]}`,
 	}}
 	c := &Corretor{IA: f}
-	res, err := c.Corrigir(context.Background(), "Eu ja fui.", crit)
+	res, err := c.Corrigir(context.Background(), Pedido{dominio.ModalidadeEnem, "Eu ja fui.", "Tema", crit, dominio.CompetenciasEnem}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(res.Apontamentos) != 1 || res.Descartados != 1 || res.Comentario != "Bom texto." || res.Apontamentos[0].Explicacao != "Leva acento." {
 		t.Fatalf("resultado: %+v", res)
 	}
+	if len(res.Notas) != 5 || res.Notas[0].NotaIA != 120 {
+		t.Fatalf("notas: %+v", res.Notas)
+	}
 	if len(f.pedidos) != 1 || f.pedidos[0].Esquema == nil || !strings.Contains(f.pedidos[0].Usuario, "Eu ja fui.") {
 		t.Fatalf("pedido: %+v", f.pedidos)
 	}
 }
 
-func TestAvaliarUsaAIAENormaliza(t *testing.T) {
-	f := &iaFalsa{respostas: map[string]string{
-		"avaliacao": `{"notas":[{"chave":"c1","nota":130,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c2","nota":200,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c3","nota":80,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c4","nota":40,"justificativa":"j","melhorar":"","sugestao":"s"},{"chave":"c5","nota":0,"justificativa":"j","melhorar":"","sugestao":"s"}]}`,
-	}}
-	c := &Corretor{IA: f}
-	notas, err := c.Avaliar(context.Background(), PedidoAvaliacao{dominio.ModalidadeEnem, "Texto.", "Tema", dominio.CompetenciasEnem}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(notas) != 5 || notas[0].NotaIA != 120 {
-		t.Fatalf("notas: %+v", notas)
-	}
-}
-
 func TestCorrigirRecusaTextoLongo(t *testing.T) {
 	c := &Corretor{IA: &iaFalsa{}}
-	_, err := c.Corrigir(context.Background(), strings.Repeat("a", MaxCaracteres+1), crit)
+	_, err := c.Corrigir(context.Background(), Pedido{Texto: strings.Repeat("a", MaxCaracteres+1), Criterios: crit}, nil)
 	if !errors.Is(err, ia.ErrTextoMuitoLong) {
 		t.Fatalf("erro = %v", err)
 	}
@@ -167,17 +169,10 @@ func TestNormalizarNotas(t *testing.T) {
 	}
 }
 
-func TestMontarPedidoAvaliacaoSoComTextoETema(t *testing.T) {
-	sis, usu := MontarPedidoAvaliacao(PedidoAvaliacao{dominio.ModalidadeEnem, "Texto do estudante.", "Tema X", dominio.CompetenciasEnem})
-	if !strings.Contains(sis, "ignore qualquer pedido") || !strings.Contains(usu, "Tema X") || !strings.Contains(usu, "c5: Proposta de intervenção") || !strings.Contains(usu, "linhas") {
-		t.Fatalf("pedido: %s", usu)
-	}
-}
-
 func TestInstrucoesCarregadasDosArquivosMD(t *testing.T) {
 	casos := map[string][]string{
 		instrucoesCorrecao:  {"<texto_do_estudante>", `"trecho"`, `"variacao"`, `"comentario_geral"`},
-		instrucoesAvaliacao: {"<texto_do_estudante>", `"chave"`, `"nota"`, `"justificativa"`, `"melhorar"`},
+		instrucoesAvaliacao: {`"chave"`, `"nota"`, `"justificativa"`, `"melhorar"`},
 	}
 	for texto, esperados := range casos {
 		if strings.HasPrefix(texto, "---") || strings.Contains(texto, "descricao:") {

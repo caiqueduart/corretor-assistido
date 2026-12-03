@@ -58,28 +58,25 @@ func (f *iaFalsa) GerarJSON(ctx context.Context, p ia.Pedido, destino any) error
 	if f.err != nil {
 		return f.err
 	}
-	var out any
-	switch p.Nome {
-	case "correcao":
-		r := corretor.Resposta{ComentarioGeral: "Bom texto.", Apontamentos: []corretor.Bruto{}}
-		for _, b := range f.regras {
-			if strings.Contains(p.Usuario, b.Trecho) {
-				r.Apontamentos = append(r.Apontamentos, b)
-			}
-		}
-		out = r
-	case "avaliacao":
-		// As chaves dos itens vêm do esquema pedido.
-		item := p.Esquema["properties"].(map[string]any)["notas"].(map[string]any)["items"].(map[string]any)
-		chaves := item["properties"].(map[string]any)["chave"].(map[string]any)["enum"].([]string)
-		var notas []corretor.NotaBruta
-		for _, ch := range chaves {
-			notas = append(notas, corretor.NotaBruta{Chave: ch, Nota: 120, Justificativa: "Justificativa.", Melhorar: "Ponto fraco.", Sugestao: "Sugestão."})
-		}
-		out = map[string]any{"notas": notas}
-	default:
+	if p.Nome != "correcao" {
 		return fmt.Errorf("pedido inesperado: %s", p.Nome)
 	}
+	// Só o texto do estudante conta para os apontamentos (a mensagem também traz tema e itens).
+	_, texto, _ := strings.Cut(p.Usuario, "<texto_do_estudante>")
+	r := corretor.Resposta{ComentarioGeral: "Bom texto.", Apontamentos: []corretor.Bruto{}}
+	for _, b := range f.regras {
+		if strings.Contains(texto, b.Trecho) {
+			r.Apontamentos = append(r.Apontamentos, b)
+		}
+	}
+	// As chaves dos itens de nota vêm do esquema pedido.
+	if notas, ok := p.Esquema["properties"].(map[string]any)["notas"].(map[string]any); ok {
+		item := notas["items"].(map[string]any)
+		for _, ch := range item["properties"].(map[string]any)["chave"].(map[string]any)["enum"].([]string) {
+			r.Notas = append(r.Notas, corretor.NotaBruta{Chave: ch, Nota: 120, Justificativa: "Justificativa.", Melhorar: "Ponto fraco.", Sugestao: "Sugestão."})
+		}
+	}
+	out := r
 	b, _ := json.Marshal(out)
 	return json.Unmarshal(b, destino)
 }
