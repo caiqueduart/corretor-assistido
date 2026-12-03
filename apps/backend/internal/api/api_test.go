@@ -281,8 +281,11 @@ func TestFluxoCompleto(t *testing.T) {
 		t.Fatalf("editar para o mesmo texto devia contar como aceita: %s", r.bruto)
 	}
 	exigir(t, c.chamar("PATCH", rota(1), prof, map[string]any{"decisao": "recusada"}), 200, "recusar")
-	r = c.chamar("PATCH", rota(2), prof, map[string]any{"decisao": "editada", "sugestao_final": "ônibus escolar"})
+	r = c.chamar("PATCH", rota(2), prof, map[string]any{"decisao": "editada", "sugestao_final": "ônibus escolar", "explicacao_final": " Explicação do professor. "})
 	exigir(t, r, 200, "editar")
+	if r.corpo["apontamento"].(map[string]any)["explicacao_final"] != "Explicação do professor." {
+		t.Fatalf("explicação do professor não gravada: %s", r.bruto)
+	}
 	if r.corpo["pendentes"].(float64) != 0 {
 		t.Fatalf("pendentes: %s", r.bruto)
 	}
@@ -303,6 +306,9 @@ func TestFluxoCompleto(t *testing.T) {
 	}
 	if len(lista(r.corpo["para_reescrita"])) != 2 {
 		t.Fatalf("o recusado não deve ir ao estudante: %s", r.bruto)
+	}
+	if reescrita := lista(r.corpo["para_reescrita"]); reescrita[0].(map[string]any)["explicacao"] != "Leva acento." || reescrita[1].(map[string]any)["explicacao"] != "Explicação do professor." {
+		t.Fatalf("a devolutiva deve levar a explicação do professor quando ele reescreveu: %s", r.bruto)
 	}
 
 	// Reescrita (v2) corrigida pela "IA", em segundo plano.

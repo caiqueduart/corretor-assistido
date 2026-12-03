@@ -438,7 +438,8 @@
                 "required": ["decisao"],
                 "properties": {
                   "decisao": { "allOf": [{ "$ref": "#/components/schemas/Decisao" }], "nullable": true },
-                  "sugestao_final": { "type": "string", "maxLength": 500, "description": "Obrigatória com `decisao: editada`." }
+                  "sugestao_final": { "type": "string", "maxLength": 500, "description": "Obrigatória com `decisao: editada`." },
+                  "explicacao_final": { "type": "string", "maxLength": 1000, "description": "Opcional, com `aceita` ou `editada`: a explicação reescrita pelo professor, que vai ao estudante no lugar da explicação da IA." }
                 }
               },
               "examples": {
@@ -854,7 +855,7 @@
       },
       "Apontamento": {
         "type": "object",
-        "required": ["id", "texto_id", "ordem", "criterio", "trecho", "inicio", "fim", "sugestao", "explicacao", "variacao", "decisao", "sugestao_final", "decidido_por", "decidido_em"],
+        "required": ["id", "texto_id", "ordem", "criterio", "trecho", "inicio", "fim", "sugestao", "explicacao", "variacao", "decisao", "sugestao_final", "explicacao_final", "decidido_por", "decidido_em"],
         "properties": {
           "id": { "type": "string" },
           "texto_id": { "type": "string" },
@@ -868,6 +869,7 @@
           "variacao": { "type": "boolean", "description": "Marca de variação linguística (não necessariamente erro)." },
           "decisao": { "allOf": [{ "$ref": "#/components/schemas/Decisao" }], "nullable": true },
           "sugestao_final": { "type": "string", "nullable": true },
+          "explicacao_final": { "type": "string", "nullable": true, "description": "Explicação reescrita pelo professor (null: vale a da IA)." },
           "decidido_por": { "type": "string", "nullable": true },
           "decidido_em": { "type": "string", "format": "date-time", "nullable": true }
         }

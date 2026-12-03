@@ -9,12 +9,14 @@ import {
     viewChild,
 } from '@angular/core';
 
-import { Apontamento, Decisao, textoFinal } from '../../../core/redacoes/redacao.model';
+import { Apontamento, Decisao, explicacaoFinal, textoFinal } from '../../../core/redacoes/redacao.model';
 import { Icone } from '../../../shared/icone/icone';
 
 export interface EventoDecisao {
     readonly decisao: Decisao | null;
     readonly textoProfessor?: string;
+    /** Explicação reescrita pelo professor (ausente: vale a da IA). */
+    readonly explicacao?: string;
 }
 
 const SITUACAO = {
@@ -48,6 +50,7 @@ export class ApontamentoItem {
     private readonly campoAjuste = viewChild<ElementRef<HTMLInputElement>>('campoAjuste');
 
     protected readonly textoFinal = textoFinal;
+    protected readonly explicacaoFinal = explicacaoFinal;
     protected readonly situacao = SITUACAO;
 
     constructor() {
@@ -59,7 +62,13 @@ export class ApontamentoItem {
     /** Clicar de novo na decisão já escolhida desfaz. */
     protected alternar(decisao: Exclude<Decisao, 'ajustada'>): void {
         this.ajustando.set(false);
-        this.decidir.emit({ decisao: this.apontamento().decisao === decisao ? null : decisao });
+        const item = this.apontamento();
+        // Aceitar mantém a explicação que o professor já tiver reescrito.
+        this.decidir.emit(
+            item.decisao === decisao
+                ? { decisao: null }
+                : { decisao, explicacao: decisao === 'aceita' ? (item.explicacaoProfessor ?? undefined) : undefined },
+        );
     }
 
     abrirAjuste(): void {
@@ -67,18 +76,22 @@ export class ApontamentoItem {
         this.ajustando.set(true);
     }
 
-    protected salvarAjuste(valor: string): void {
+    protected salvarAjuste(valor: string, explicacaoDigitada: string): void {
         const texto = valor.trim();
 
         if (!texto) {
             return;
         }
 
+        const item = this.apontamento();
+        // Igual à da IA: não guarda cópia; vazio: a correção vai ao aluno sem explicação.
+        const explicacao = explicacaoDigitada.trim() === item.explicacao.trim() ? undefined : explicacaoDigitada.trim();
+
         this.ajustando.set(false);
         this.decidir.emit(
-            texto === this.apontamento().sugestaoIa
-                ? { decisao: 'aceita' }
-                : { decisao: 'ajustada', textoProfessor: texto },
+            texto === item.sugestaoIa
+                ? { decisao: 'aceita', explicacao }
+                : { decisao: 'ajustada', textoProfessor: texto, explicacao },
         );
     }
 

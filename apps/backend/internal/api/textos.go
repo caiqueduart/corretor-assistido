@@ -448,8 +448,9 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, cfg dominio.Configuracao, te
 
 func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
 	var in struct {
-		Decisao       json.RawMessage `json:"decisao"`
-		SugestaoFinal *string         `json:"sugestao_final"`
+		Decisao         json.RawMessage `json:"decisao"`
+		SugestaoFinal   *string         `json:"sugestao_final"`
+		ExplicacaoFinal *string         `json:"explicacao_final"`
 	}
 	if !lerJSON(w, r, &in) {
 		return
@@ -460,7 +461,7 @@ func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usu
 	}
 	textoID, apID := r.PathValue("id"), r.PathValue("aid")
 	var dec *dominio.Decisao
-	var final *string
+	var final, explicacao *string
 	if string(in.Decisao) != "null" {
 		var d dominio.Decisao
 		if err := json.Unmarshal(in.Decisao, &d); err != nil || !d.Valida() {
@@ -468,6 +469,14 @@ func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usu
 			return
 		}
 		dec = &d
+		if in.ExplicacaoFinal != nil && d != dominio.DecisaoRecusada {
+			if e := excede("explicacao_final", *in.ExplicacaoFinal, 1000); e != nil {
+				falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
+				return
+			}
+			t := strings.TrimSpace(*in.ExplicacaoFinal)
+			explicacao = &t
+		}
 		if d == dominio.DecisaoEditada {
 			if in.SugestaoFinal == nil {
 				falha(w, http.StatusUnprocessableEntity, "sugestao_final_obrigatoria", "Para editar, envie a sua correção em sugestao_final.")
@@ -496,7 +505,7 @@ func (s *Servidor) decidir(w http.ResponseWriter, r *http.Request, u dominio.Usu
 			}
 		}
 	}
-	a, err := s.st.Decidir(r.Context(), textoID, apID, dec, final, u.ID)
+	a, err := s.st.Decidir(r.Context(), textoID, apID, dec, final, explicacao, u.ID)
 	if err != nil {
 		s.falhaStore(w, r, err, "Apontamento")
 		return
@@ -665,7 +674,7 @@ func montarDevolutiva(t dominio.Texto) map[string]any {
 	itens := []itemReescrita{}
 	for _, a := range t.Apontamentos {
 		if a.Validado() {
-			itens = append(itens, itemReescrita{a.Criterio, a.Trecho, a.Correcao(), a.Explicacao})
+			itens = append(itens, itemReescrita{a.Criterio, a.Trecho, a.Correcao(), a.ExplicacaoParaAluno()})
 		}
 	}
 	d := map[string]any{

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { apontamentosDaDevolutiva } from '../../../core/redacoes/analise';
 import {
     Redacao,
+    explicacaoFinal,
     formatarNota,
     melhorarFinal,
     modalidadeDasNotas,
@@ -42,5 +43,6 @@ export class Devolutiva {
     protected readonly melhorias = computed(() => this.notas().filter((n) => n.melhorar || n.sugestao));
 
     protected readonly textoFinal = textoFinal;
+    protected readonly explicacaoFinal = explicacaoFinal;
     protected readonly formatar = formatarNota;
 }

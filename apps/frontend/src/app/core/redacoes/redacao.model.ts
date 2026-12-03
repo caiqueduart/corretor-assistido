@@ -28,6 +28,8 @@ export interface Apontamento {
     readonly decisao: Decisao | null;
     /** Texto escrito pelo professor quando a decisão é "ajustada". */
     readonly textoProfessor: string | null;
+    /** Explicação reescrita pelo professor (null ou ausente: vale a da IA). */
+    readonly explicacaoProfessor?: string | null;
 }
 
 export interface Redacao {
@@ -333,6 +335,11 @@ export interface NovaRedacao {
     /** Arquivo PDF, TXT ou DOCX. Quando ausente, usa o texto colado. */
     readonly arquivo: File | null;
     readonly textoColado: string;
+}
+
+/** A explicação que vai ao aluno: a do professor, se ele reescreveu. */
+export function explicacaoFinal(apontamento: Apontamento): string {
+    return apontamento.explicacaoProfessor ?? apontamento.explicacao;
 }
 
 export function textoFinal(apontamento: Apontamento): string {

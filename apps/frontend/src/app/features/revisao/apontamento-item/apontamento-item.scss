@@ -137,18 +137,35 @@
     }
 
     &__ajuste {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+        display: grid;
+        gap: 0.375rem;
 
-        input {
-            flex: 1 1 12rem;
+        input,
+        textarea {
+            width: 100%;
             min-height: 2rem;
             padding: 0.25rem 0.625rem;
             border: 1px solid var(--caneta);
             border-radius: var(--radius-md);
             font-family: var(--fonte-texto);
         }
+
+        textarea {
+            padding-block: 0.375rem;
+            font: inherit;
+            resize: vertical;
+        }
+    }
+
+    &__rotulo {
+        font-size: var(--text-xs);
+        font-weight: var(--weight-semibold);
+    }
+
+    &__ajuste-acoes {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.25rem;
     }
 }
 

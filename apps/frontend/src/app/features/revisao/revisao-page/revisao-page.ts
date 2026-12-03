@@ -142,7 +142,13 @@ export class RevisaoPage {
         }
 
         try {
-            await this.redacoes.decidir(this.id(), apontamentoId, evento.decisao, evento.textoProfessor);
+            await this.redacoes.decidir(
+                this.id(),
+                apontamentoId,
+                evento.decisao,
+                evento.textoProfessor,
+                evento.explicacao,
+            );
         } catch (erro) {
             this.mostrarErro(erro);
         }

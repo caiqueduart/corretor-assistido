@@ -55,15 +55,15 @@ func scanTexto(r interface{ Scan(...any) error }) (dominio.Texto, error) {
 	return t, nil
 }
 
-const colsApontamento = `id, texto_id, ordem, criterio, trecho, inicio, fim, sugestao, explicacao, variacao, decisao, sugestao_final, decidido_por, decidido_em`
+const colsApontamento = `id, texto_id, ordem, criterio, trecho, inicio, fim, sugestao, explicacao, variacao, decisao, sugestao_final, explicacao_final, decidido_por, decidido_em`
 
 func scanApontamento(r interface{ Scan(...any) error }) (dominio.Apontamento, error) {
 	var a dominio.Apontamento
 	var variacao int
-	var decisao, final, por sql.NullString
+	var decisao, final, explicacao, por sql.NullString
 	var em sql.NullInt64
 	if err := r.Scan(&a.ID, &a.TextoID, &a.Ordem, &a.Criterio, &a.Trecho, &a.Inicio, &a.Fim, &a.Sugestao, &a.Explicacao,
-		&variacao, &decisao, &final, &por, &em); err != nil {
+		&variacao, &decisao, &final, &explicacao, &por, &em); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return a, ErrNaoEncontrado
 		}
@@ -75,6 +75,7 @@ func scanApontamento(r interface{ Scan(...any) error }) (dominio.Apontamento, er
 		a.Decisao = &d
 	}
 	a.SugestaoFinal = strNula(final)
+	a.ExplicacaoFinal = strNula(explicacao)
 	a.DecididoPor = strNula(por)
 	a.DecididoEm = deMsNulo(em)
 	return a, nil
@@ -97,9 +98,9 @@ func inserirApontamentos(ctx context.Context, ex execer, textoID string, aps []d
 		if a.DecididoEm != nil {
 			em = ms(*a.DecididoEm)
 		}
-		if _, err := ex.ExecContext(ctx, `INSERT INTO apontamentos (`+colsApontamento+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		if _, err := ex.ExecContext(ctx, `INSERT INTO apontamentos (`+colsApontamento+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.ID, textoID, i, a.Criterio, a.Trecho, a.Inicio, a.Fim, a.Sugestao, a.Explicacao, b2i(a.Variacao),
-			dec, nulo(a.SugestaoFinal), nulo(a.DecididoPor), em); err != nil {
+			dec, nulo(a.SugestaoFinal), nulo(a.ExplicacaoFinal), nulo(a.DecididoPor), em); err != nil {
 			return err
 		}
 	}
@@ -409,9 +410,10 @@ func exigirRevisao(ctx context.Context, tx *sql.Tx, id string) error {
 	}
 }
 
-// Decidir registra a decisão do professor sobre um apontamento.
+// Decidir registra a decisão do professor sobre um apontamento: final é a correção dele
+// (decisão editada) e explicacao, a explicação reescrita por ele (nil: vale a da IA).
 // decisao nil desfaz a decisão.
-func (s *Store) Decidir(ctx context.Context, textoID, apID string, decisao *dominio.Decisao, final *string, usuarioID string) (dominio.Apontamento, error) {
+func (s *Store) Decidir(ctx context.Context, textoID, apID string, decisao *dominio.Decisao, final, explicacao *string, usuarioID string) (dominio.Apontamento, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return dominio.Apontamento{}, err
@@ -423,10 +425,10 @@ func (s *Store) Decidir(ctx context.Context, textoID, apID string, decisao *domi
 	agora := ms(time.Now())
 	var res sql.Result
 	if decisao == nil {
-		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = NULL, sugestao_final = NULL, decidido_por = NULL, decidido_em = NULL WHERE id = ? AND texto_id = ?`, apID, textoID)
+		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = NULL, sugestao_final = NULL, explicacao_final = NULL, decidido_por = NULL, decidido_em = NULL WHERE id = ? AND texto_id = ?`, apID, textoID)
 	} else {
-		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = ?, sugestao_final = ?, decidido_por = ?, decidido_em = ? WHERE id = ? AND texto_id = ?`,
-			string(*decisao), nulo(final), usuarioID, agora, apID, textoID)
+		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = ?, sugestao_final = ?, explicacao_final = ?, decidido_por = ?, decidido_em = ? WHERE id = ? AND texto_id = ?`,
+			string(*decisao), nulo(final), nulo(explicacao), usuarioID, agora, apID, textoID)
 	}
 	if err != nil {
 		return dominio.Apontamento{}, err
@@ -456,7 +458,7 @@ func (s *Store) DecidirTodos(ctx context.Context, textoID string, decisao domini
 		return 0, err
 	}
 	agora := ms(time.Now())
-	consulta := `UPDATE apontamentos SET decisao = ?, sugestao_final = NULL, decidido_por = ?, decidido_em = ? WHERE texto_id = ?`
+	consulta := `UPDATE apontamentos SET decisao = ?, sugestao_final = NULL, explicacao_final = NULL, decidido_por = ?, decidido_em = ? WHERE texto_id = ?`
 	if apenasPendentes {
 		consulta += ` AND decisao IS NULL`
 	}

@@ -136,11 +136,15 @@ export class RedacoesHttpApi extends RedacoesApi {
         apontamentoId: string,
         decisao: Decisao | null,
         textoProfessor?: string,
+        explicacao?: string,
     ): Promise<Redacao> {
         await this.chamar(
             this.http.patch(`${base(id)}/apontamentos/${encodeURIComponent(apontamentoId)}`, {
                 decisao: decisaoParaApi(decisao),
                 ...(decisao === 'ajustada' ? { sugestao_final: textoProfessor?.trim() ?? '' } : {}),
+                ...(explicacao !== undefined && decisao && decisao !== 'recusada'
+                    ? { explicacao_final: explicacao.trim() }
+                    : {}),
             }),
         );
 

@@ -108,7 +108,13 @@ export class RedacoesService {
     }
 
     /** Atualiza a tela na hora e confirma no servidor; em caso de falha, volta ao estado anterior. */
-    async decidir(id: string, apontamentoId: string, decisao: Decisao | null, textoProfessor?: string): Promise<void> {
+    async decidir(
+        id: string,
+        apontamentoId: string,
+        decisao: Decisao | null,
+        textoProfessor?: string,
+        explicacao?: string,
+    ): Promise<void> {
         const anterior = this.estado().find((redacao) => redacao.id === id);
 
         this.substituirLocal(id, (redacao) => ({
@@ -119,13 +125,14 @@ export class RedacoesService {
                           ...apontamento,
                           decisao,
                           textoProfessor: decisao === 'ajustada' ? (textoProfessor ?? null) : null,
+                          explicacaoProfessor: decisao && decisao !== 'recusada' ? (explicacao?.trim() ?? null) : null,
                       }
                     : apontamento,
             ),
         }));
 
         try {
-            await this.api.decidir(id, apontamentoId, decisao, textoProfessor);
+            await this.api.decidir(id, apontamentoId, decisao, textoProfessor, explicacao);
         } catch (erro) {
             const original = anterior?.apontamentos.find((apontamento) => apontamento.id === apontamentoId);
 

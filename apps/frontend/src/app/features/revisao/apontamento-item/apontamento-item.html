@@ -24,16 +24,17 @@
 
         <p class="item__explicacao">
             <span class="visualmente-oculto">Explicação para o aluno: </span>
-            {{ item.explicacao }}
+            {{ explicacaoFinal(item) }}
         </p>
 
         @if (bloqueado()) {
             <p class="item__bloqueado">Devolutiva registrada. A decisão não pode mais ser alterada.</p>
         } @else if (ajustando()) {
-            <form class="item__ajuste" (submit)="$event.preventDefault(); salvarAjuste(campoAjuste.value)">
-                <label class="visualmente-oculto" for="ajuste-{{ item.id }}"
-                    >Sua correção para “{{ item.trecho }}”</label
-                >
+            <form
+                class="item__ajuste"
+                (submit)="$event.preventDefault(); salvarAjuste(campoAjuste.value, campoExplicacao.value)"
+            >
+                <label class="item__rotulo" for="ajuste-{{ item.id }}">Correção</label>
                 <input
                     #campoAjuste
                     id="ajuste-{{ item.id }}"
@@ -41,10 +42,20 @@
                     autocomplete="off"
                     (keydown.escape)="cancelarAjuste()"
                 />
-                <button class="botao botao--primario botao--pequeno" type="submit">Salvar</button>
-                <button class="botao botao--discreto botao--pequeno" type="button" (click)="cancelarAjuste()">
-                    Cancelar
-                </button>
+                <label class="item__rotulo" for="explicacao-{{ item.id }}">Explicação para o aluno</label>
+                <textarea
+                    #campoExplicacao
+                    id="explicacao-{{ item.id }}"
+                    rows="3"
+                    [value]="explicacaoFinal(item)"
+                    (keydown.escape)="cancelarAjuste()"
+                ></textarea>
+                <div class="item__ajuste-acoes">
+                    <button class="botao botao--primario botao--pequeno" type="submit">Salvar</button>
+                    <button class="botao botao--discreto botao--pequeno" type="button" (click)="cancelarAjuste()">
+                        Cancelar
+                    </button>
+                </div>
             </form>
         } @else {
             <div class="item__decisoes" role="group" [attr.aria-label]="'Decisão sobre o apontamento ' + numero()">

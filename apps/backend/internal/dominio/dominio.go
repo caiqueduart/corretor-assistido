@@ -103,20 +103,30 @@ type Texto struct {
 // Inicio e Fim são posições em unidades UTF-16 no conteúdo do texto,
 // compatíveis com String.prototype.slice no navegador.
 type Apontamento struct {
-	ID            string     `json:"id"`
-	TextoID       string     `json:"texto_id"`
-	Ordem         int        `json:"ordem"`
-	Criterio      string     `json:"criterio"`
-	Trecho        string     `json:"trecho"`
-	Inicio        int        `json:"inicio"`
-	Fim           int        `json:"fim"`
-	Sugestao      string     `json:"sugestao"`
-	Explicacao    string     `json:"explicacao"`
-	Variacao      bool       `json:"variacao"`
-	Decisao       *Decisao   `json:"decisao"`
-	SugestaoFinal *string    `json:"sugestao_final"`
-	DecididoPor   *string    `json:"decidido_por"`
-	DecididoEm    *time.Time `json:"decidido_em"`
+	ID            string   `json:"id"`
+	TextoID       string   `json:"texto_id"`
+	Ordem         int      `json:"ordem"`
+	Criterio      string   `json:"criterio"`
+	Trecho        string   `json:"trecho"`
+	Inicio        int      `json:"inicio"`
+	Fim           int      `json:"fim"`
+	Sugestao      string   `json:"sugestao"`
+	Explicacao    string   `json:"explicacao"`
+	Variacao      bool     `json:"variacao"`
+	Decisao       *Decisao `json:"decisao"`
+	SugestaoFinal *string  `json:"sugestao_final"`
+	// ExplicacaoFinal é a explicação reescrita pelo professor (nil: vale a da IA).
+	ExplicacaoFinal *string    `json:"explicacao_final"`
+	DecididoPor     *string    `json:"decidido_por"`
+	DecididoEm      *time.Time `json:"decidido_em"`
+}
+
+// ExplicacaoParaAluno é a explicação que vai na devolutiva: a do professor, se ele reescreveu.
+func (a Apontamento) ExplicacaoParaAluno() string {
+	if a.ExplicacaoFinal != nil {
+		return *a.ExplicacaoFinal
+	}
+	return a.Explicacao
 }
 
 // Correcao devolve o texto que substitui o trecho, considerando a decisão.

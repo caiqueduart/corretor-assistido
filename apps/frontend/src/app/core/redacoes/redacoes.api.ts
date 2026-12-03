@@ -30,6 +30,8 @@ export abstract class RedacoesApi {
         apontamentoId: string,
         decisao: Decisao | null,
         textoProfessor?: string,
+        /** Explicação reescrita pelo professor (ausente: vale a da IA). */
+        explicacao?: string,
     ): Promise<Redacao>;
 
     /** Aplica a mesma decisão a todos os apontamentos ainda sem decisão. */

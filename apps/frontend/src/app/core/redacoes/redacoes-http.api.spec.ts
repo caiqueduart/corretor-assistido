@@ -200,6 +200,17 @@ describe('RedacoesHttpApi', () => {
         expect((await promessa).apontamentos[0].decisao).toBe('ajustada');
     });
 
+    it('envia a explicação reescrita pelo professor junto com a decisão', async () => {
+        const promessa = api.decidir('t1', 'a1', 'aceita', undefined, ' Minha explicação. ');
+        const patch = http.expectOne('/api/textos/t1/apontamentos/a1');
+        expect(patch.request.body).toEqual({ decisao: 'aceita', explicacao_final: 'Minha explicação.' });
+        patch.flush({ apontamento: APONTAMENTO, pendentes: 0 });
+        await new Promise((fim) => setTimeout(fim));
+        http.expectOne('/api/textos/t1').flush(TEXTO);
+
+        await promessa;
+    });
+
     it('aceitar o restante só decide os pendentes', async () => {
         const promessa = api.decidirPendentes('t1', 'aceita');
         const req = http.expectOne('/api/textos/t1/decisoes');

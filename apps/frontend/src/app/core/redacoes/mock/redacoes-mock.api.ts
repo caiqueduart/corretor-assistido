@@ -96,6 +96,7 @@ export class RedacoesMockApi extends RedacoesApi {
         apontamentoId: string,
         decisao: Decisao | null,
         textoProfessor?: string,
+        explicacao?: string,
     ): Promise<Redacao> {
         await esperar(LATENCIA_MS);
 
@@ -109,6 +110,7 @@ export class RedacoesMockApi extends RedacoesApi {
                           ...apontamento,
                           decisao,
                           textoProfessor: decisao === 'ajustada' ? (textoProfessor?.trim() ?? null) : null,
+                          explicacaoProfessor: decisao && decisao !== 'recusada' ? (explicacao?.trim() ?? null) : null,
                       }
                     : apontamento,
             ),

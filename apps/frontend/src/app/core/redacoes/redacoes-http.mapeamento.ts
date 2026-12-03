@@ -15,6 +15,7 @@ export interface ApontamentoApi {
     readonly variacao: boolean;
     readonly decisao: DecisaoApi | null;
     readonly sugestao_final: string | null;
+    readonly explicacao_final?: string | null;
 }
 
 export interface TextoApi {
@@ -97,6 +98,7 @@ export function deApontamentoApi(a: ApontamentoApi): Apontamento {
         variacaoLinguistica: a.variacao,
         decisao: a.decisao ? DECISAO[a.decisao] : null,
         textoProfessor: a.decisao === 'editada' ? a.sugestao_final : null,
+        explicacaoProfessor: a.explicacao_final ?? null,
     };
 }
 
