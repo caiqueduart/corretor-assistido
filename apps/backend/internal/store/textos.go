@@ -410,116 +410,110 @@ func exigirRevisao(ctx context.Context, tx *sql.Tx, id string) error {
 	}
 }
 
+// emRevisao roda fn numa transação, depois de confirmar que o texto está em revisão
+// (o único estado em que o professor pode decidir, comentar ou enviar). Confirma a transação
+// se fn não devolver erro.
+func (s *Store) emRevisao(ctx context.Context, textoID string, fn func(tx *sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := exigirRevisao(ctx, tx, textoID); err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // Decidir registra a decisão do professor sobre um apontamento: final é a correção dele
 // (decisão editada) e explicacao, a explicação reescrita por ele (nil: vale a da IA).
 // decisao nil desfaz a decisão.
 func (s *Store) Decidir(ctx context.Context, textoID, apID string, decisao *dominio.Decisao, final, explicacao *string, usuarioID string) (dominio.Apontamento, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return dominio.Apontamento{}, err
-	}
-	defer tx.Rollback()
-	if err := exigirRevisao(ctx, tx, textoID); err != nil {
-		return dominio.Apontamento{}, err
-	}
-	agora := ms(time.Now())
-	var res sql.Result
-	if decisao == nil {
-		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = NULL, sugestao_final = NULL, explicacao_final = NULL, decidido_por = NULL, decidido_em = NULL WHERE id = ? AND texto_id = ?`, apID, textoID)
-	} else {
-		res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = ?, sugestao_final = ?, explicacao_final = ?, decidido_por = ?, decidido_em = ? WHERE id = ? AND texto_id = ?`,
-			string(*decisao), nulo(final), nulo(explicacao), usuarioID, agora, apID, textoID)
-	}
-	if err != nil {
-		return dominio.Apontamento{}, err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return dominio.Apontamento{}, ErrNaoEncontrado
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET atualizado_em = ? WHERE id = ?`, agora, textoID); err != nil {
-		return dominio.Apontamento{}, err
-	}
-	a, err := scanApontamento(tx.QueryRowContext(ctx, `SELECT `+colsApontamento+` FROM apontamentos WHERE id = ?`, apID))
-	if err != nil {
-		return a, err
-	}
-	return a, tx.Commit()
+	var a dominio.Apontamento
+	err := s.emRevisao(ctx, textoID, func(tx *sql.Tx) error {
+		agora := ms(time.Now())
+		var res sql.Result
+		var err error
+		if decisao == nil {
+			res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = NULL, sugestao_final = NULL, explicacao_final = NULL, decidido_por = NULL, decidido_em = NULL WHERE id = ? AND texto_id = ?`, apID, textoID)
+		} else {
+			res, err = tx.ExecContext(ctx, `UPDATE apontamentos SET decisao = ?, sugestao_final = ?, explicacao_final = ?, decidido_por = ?, decidido_em = ? WHERE id = ? AND texto_id = ?`,
+				string(*decisao), nulo(final), nulo(explicacao), usuarioID, agora, apID, textoID)
+		}
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNaoEncontrado
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE textos SET atualizado_em = ? WHERE id = ?`, agora, textoID); err != nil {
+			return err
+		}
+		a, err = scanApontamento(tx.QueryRowContext(ctx, `SELECT `+colsApontamento+` FROM apontamentos WHERE id = ?`, apID))
+		return err
+	})
+	return a, err
 }
 
 // DecidirTodos aceita ou recusa toda a correção de uma vez. Com apenasPendentes,
 // mantém as decisões já tomadas e decide só os apontamentos sem decisão.
 func (s *Store) DecidirTodos(ctx context.Context, textoID string, decisao dominio.Decisao, usuarioID string, apenasPendentes bool) (int, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+	var decididos int
+	err := s.emRevisao(ctx, textoID, func(tx *sql.Tx) error {
+		agora := ms(time.Now())
+		consulta := `UPDATE apontamentos SET decisao = ?, sugestao_final = NULL, decidido_por = ?, decidido_em = ? WHERE texto_id = ?`
+		if apenasPendentes {
+			consulta += ` AND decisao IS NULL`
+		}
+		res, err := tx.ExecContext(ctx, consulta, string(decisao), usuarioID, agora, textoID)
+		if err != nil {
+			return err
+		}
+		n, _ := res.RowsAffected()
+		decididos = int(n)
+		_, err = tx.ExecContext(ctx, `UPDATE textos SET atualizado_em = ? WHERE id = ?`, agora, textoID)
+		return err
+	})
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
-	if err := exigirRevisao(ctx, tx, textoID); err != nil {
-		return 0, err
-	}
-	agora := ms(time.Now())
-	consulta := `UPDATE apontamentos SET decisao = ?, sugestao_final = NULL, explicacao_final = NULL, decidido_por = ?, decidido_em = ? WHERE texto_id = ?`
-	if apenasPendentes {
-		consulta += ` AND decisao IS NULL`
-	}
-	res, err := tx.ExecContext(ctx, consulta, string(decisao), usuarioID, agora, textoID)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET atualizado_em = ? WHERE id = ?`, agora, textoID); err != nil {
-		return 0, err
-	}
-	return int(n), tx.Commit()
+	return decididos, nil
 }
 
 func (s *Store) AtualizarComentario(ctx context.Context, textoID, comentario string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
+	return s.emRevisao(ctx, textoID, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ?, atualizado_em = ? WHERE id = ?`, comentario, ms(time.Now()), textoID)
 		return err
-	}
-	defer tx.Rollback()
-	if err := exigirRevisao(ctx, tx, textoID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ?, atualizado_em = ? WHERE id = ?`, comentario, ms(time.Now()), textoID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 // Enviar conclui a revisão. Exige que todos os apontamentos tenham decisão.
 func (s *Store) Enviar(ctx context.Context, textoID string, comentario *string, usuarioID string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := exigirRevisao(ctx, tx, textoID); err != nil {
-		return err
-	}
-	var pendentes int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM apontamentos WHERE texto_id = ? AND decisao IS NULL`, textoID).Scan(&pendentes); err != nil {
-		return err
-	}
-	if pendentes > 0 {
-		return ErrConflito{fmt.Sprintf("Decida os %d apontamentos pendentes antes de enviar.", pendentes)}
-	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM notas WHERE texto_id = ? AND nota_professor IS NULL`, textoID).Scan(&pendentes); err != nil {
-		return err
-	}
-	if pendentes > 0 {
-		return ErrConflito{fmt.Sprintf("Valide as %d notas pendentes antes de enviar.", pendentes)}
-	}
-	agora := ms(time.Now())
-	if comentario != nil {
-		if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ? WHERE id = ?`, *comentario, textoID); err != nil {
+	return s.emRevisao(ctx, textoID, func(tx *sql.Tx) error {
+		var pendentes int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM apontamentos WHERE texto_id = ? AND decisao IS NULL`, textoID).Scan(&pendentes); err != nil {
 			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE textos SET status = 'concluido', enviado_em = ?, enviado_por = ?, atualizado_em = ? WHERE id = ?`,
-		agora, usuarioID, agora, textoID); err != nil {
+		if pendentes > 0 {
+			return ErrConflito{fmt.Sprintf("Decida os %d apontamentos pendentes antes de enviar.", pendentes)}
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM notas WHERE texto_id = ? AND nota_professor IS NULL`, textoID).Scan(&pendentes); err != nil {
+			return err
+		}
+		if pendentes > 0 {
+			return ErrConflito{fmt.Sprintf("Valide as %d notas pendentes antes de enviar.", pendentes)}
+		}
+		agora := ms(time.Now())
+		if comentario != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE textos SET comentario_professor = ? WHERE id = ?`, *comentario, textoID); err != nil {
+				return err
+			}
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE textos SET status = 'concluido', enviado_em = ?, enviado_por = ?, atualizado_em = ? WHERE id = ?`,
+			agora, usuarioID, agora, textoID)
 		return err
-	}
-	return tx.Commit()
+	})
 }
