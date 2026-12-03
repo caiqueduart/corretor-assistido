@@ -51,7 +51,7 @@ var (
 // espera < 0 indica erro definitivo; espera == 0 usa o intervalo padrão.
 func repetir(ctx context.Context, tentativas int, enviar func() (string, time.Duration, error), destino any) error {
 	if tentativas <= 0 {
-		tentativas = 3
+		tentativas = 5
 	}
 	var ultimo error
 	for t := 0; t < tentativas; t++ {
@@ -67,7 +67,8 @@ func repetir(ctx context.Context, tentativas int, enviar func() (string, time.Du
 			break
 		}
 		if espera == 0 {
-			espera = time.Duration(1<<t)*time.Second + time.Duration(rand.IntN(500))*time.Millisecond
+			// 2 s, 4 s, 8 s, 16 s: o Gemini grátis devolve 503 em picos e se recupera em segundos.
+			espera = time.Duration(2<<t)*time.Second + time.Duration(rand.IntN(1000))*time.Millisecond
 		}
 		select {
 		case <-ctx.Done():

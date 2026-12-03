@@ -24,7 +24,7 @@ type ChatCompativel struct {
 	BaseURL    string // ex.: https://generativelanguage.googleapis.com/v1beta/openai
 	MaxTokens  int
 	HTTP       *http.Client
-	Tentativas int // tentativas em erros temporários (padrão 3)
+	Tentativas int // tentativas em erros temporários (padrão 5)
 
 	// semEsquema fica ligado quando o serviço recusou o JSON Schema em response_format;
 	// a partir daí o pedido usa {"type":"json_object"} e o esquema segue só nas instruções.
@@ -151,7 +151,12 @@ func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time
 		baixa := strings.ToLower(msg)
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests:
-			return "", retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrLimite, msg)
+			espera := retryAfter(res.Header.Get("retry-after"))
+			if espera == 0 {
+				// Sem Retry-After (caso do Gemini): o limite é por minuto, então espera mais.
+				espera = 15 * time.Second
+			}
+			return "", espera, fmt.Errorf("%w (%s)", ErrLimite, msg)
 		case res.StatusCode >= 500:
 			return "", retryAfter(res.Header.Get("retry-after")), fmt.Errorf("%w (%s)", ErrIndisponivel, msg)
 		case res.StatusCode == http.StatusBadRequest && (strings.Contains(baixa, "json_validate_failed") || strings.Contains(baixa, "does not match the expected schema") || strings.Contains(baixa, "failed to generate json")):
