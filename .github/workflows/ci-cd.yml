@@ -44,8 +44,10 @@ jobs:
                   if [ -n "$arquivos" ]; then echo "Arquivos fora do gofmt:"; echo "$arquivos"; exit 1; fi
             - name: Análise estática (go vet)
               run: go vet ./...
+            # -coverpkg conta o código exercitado por testes de outros pacotes (ex.: o store pelos
+            # testes da API); sem ele a cobertura de cada pacote fica subestimada.
             - name: Testes com detector de corrida e cobertura
-              run: go test -race -coverprofile=cobertura.out ./...
+              run: go test -race -coverpkg=./... -coverprofile=cobertura.out ./...
             - name: Resumo da cobertura
               run: go tool cover -func=cobertura.out | tail -1 | tee -a "$GITHUB_STEP_SUMMARY"
             - uses: actions/upload-artifact@v4
