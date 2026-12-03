@@ -66,6 +66,17 @@
         height: 2.25rem;
     }
 
+    &__nome {
+        display: grid;
+        line-height: 1.25;
+    }
+
+    &__poc {
+        color: var(--text-muted);
+        font-size: var(--text-xs);
+        font-weight: var(--weight-regular);
+    }
+
     &__side {
         display: flex;
         flex-direction: column;
