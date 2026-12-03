@@ -105,3 +105,20 @@ Critério: risco para o usuário primeiro, depois custo de manutenção, depois 
 7. **F1** a **F5**, **D3**, **D4**, **S9**, **S10**, **T3**, **T4**: limpeza e endurecimento.
 
 Estes achados alimentam os PRs de refatoração do passo 5, cada um com a técnica nomeada na coluna "Refatoração sugerida", e serão comparados com o relatório do analisador estático (passos 3 e 7).
+
+## 6. Situação depois das refatorações
+
+| Achado | Situação | Técnica | Onde |
+|---|---|---|---|
+| D1 texto preso em "corrigindo" | Corrigido | Correção de defeito, com teste de regressão | `corrigir` (`api/textos.go`) |
+| D2 métrica de sucesso incorreta | Corrigido | Correção de defeito, com teste de regressão | `gravarCorrecao` (`api/textos.go`) |
+| S1 `agendarCorrecao` longa (78 linhas) | Resolvido, agora com 10 linhas | Extract Method | `api/textos.go` |
+| S5 validação de tamanho e resposta repetidas | Resolvido | Extract Method (`rejeitarSeExceder`, `responderTexto`) | `api/textos.go` |
+| S6 transação repetida no `store` | Resolvido, 4 funções usam `emRevisao` | Extract Method | `store/textos.go` |
+| S7 limites de campos fixos | Resolvido | Replace Magic Number with Symbolic Constant | `api/textos.go` |
+| D4 código morto (`chaveCtx`) | Resolvido | Remove Dead Code | `api/servidor.go` |
+| T1 `store` sem testes | Resolvido, 19 testes diretos | Testes de caracterização | `store/textos_test.go` |
+| T2 cobertura subestimada na CI | Resolvido (`-coverpkg`) | Ajuste de pipeline | `.github/workflows/ci-cd.yml` |
+
+Ficam como dívida assumida: S2, S3, S4, S8, S9, P1, P2, F1 a F5, D3, T3 e T4.
+
