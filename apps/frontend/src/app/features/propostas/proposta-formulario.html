@@ -38,47 +38,12 @@
         </div>
 
         <div class="campo">
-            <label for="proposta-turma">Turmas</label>
-            <div class="turmas" [class.turmas--erro]="tentou() && !turmas().length" (click)="campoTurma.focus()">
-                @for (turma of turmas(); track turma) {
-                    <span class="turmas__chip">
-                        {{ turma }}
-                        <button type="button" [attr.aria-label]="'Remover ' + turma" (click)="removerTurma(turma)">
-                            <app-icone nome="recusar" />
-                        </button>
-                    </span>
-                }
-                <input
-                    #campoTurma
-                    id="proposta-turma"
-                    list="turmas-conhecidas"
-                    autocomplete="off"
-                    [placeholder]="turmas().length ? '' : 'Ex.: 8º A (Enter para adicionar)'"
-                    [value]="turmaDigitada()"
-                    (input)="turmaDigitada.set($any($event.target).value)"
-                    (keydown)="teclarTurma($event)"
-                    (change)="adicionarTurma($any($event.target).value)"
-                />
-                <datalist id="turmas-conhecidas">
-                    @for (turma of sugestoes(); track turma) {
-                        <option [value]="turma"></option>
-                    }
-                </datalist>
-            </div>
-            @if (tentou() && !turmas().length) {
-                <p class="campo__erro">Informe ao menos uma turma.</p>
-            } @else {
-                <p class="campo__dica">A mesma proposta pode valer para várias turmas.</p>
-            }
-        </div>
-
-        <div class="campo">
             <label for="proposta-enunciado">Enunciado <span class="formulario__opcional">(opcional)</span></label>
             <textarea
                 id="proposta-enunciado"
                 rows="5"
                 formControlName="enunciado"
-                placeholder="Orientações, textos motivadores ou critérios combinados com a turma."
+                placeholder="Orientações, textos motivadores ou critérios combinados com os alunos."
             ></textarea>
         </div>
 

@@ -40,7 +40,6 @@ export class RedacoesHttpApi extends RedacoesApi {
     async importar(nova: NovaRedacao): Promise<Redacao> {
         const campos = {
             aluno_codigo: nova.aluno.trim(),
-            turma: nova.turma.trim(),
             grupo: nova.perfil,
             titulo: nova.titulo.trim(),
             origem_id: nova.origemId ?? '',
@@ -125,7 +124,9 @@ export class RedacoesHttpApi extends RedacoesApi {
             }
 
             if (Date.now() > limite) {
-                throw new Error('A correção está demorando mais que o normal. Clique de novo daqui a pouco para ver o resultado.');
+                throw new Error(
+                    'A correção está demorando mais que o normal. Clique de novo daqui a pouco para ver o resultado.',
+                );
             }
         }
     }

@@ -34,7 +34,6 @@ export interface Redacao {
     readonly id: string;
     /** Código do estudante. O nome nunca entra no sistema. */
     readonly aluno: string;
-    readonly turma: string;
     readonly perfil: PerfilSociolinguistico;
     readonly titulo: string;
     readonly versao: number;
@@ -51,8 +50,6 @@ export interface Redacao {
     readonly erroCorrecao?: string;
     /** Proposta de redação a que pertence; ausente ou null nas avulsas. */
     readonly propostaId?: string | null;
-    /** Quem enviou: o professor (importação) ou o próprio aluno (código de acesso). */
-    readonly origem?: 'professor' | 'aluno';
     /** Modalidade de correção (da proposta; avulsas usam a convencional). */
     readonly modalidade?: Modalidade;
     /** Notas por item: a IA sugere, o professor valida. Vazio antes da correção. */
@@ -313,7 +310,6 @@ export function avisoLinhas(linhas: number): string | null {
 
 export interface NovaRedacao {
     readonly aluno: string;
-    readonly turma: string;
     readonly perfil: PerfilSociolinguistico;
     readonly titulo: string;
     readonly origemId: string | null;

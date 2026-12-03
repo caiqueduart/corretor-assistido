@@ -18,7 +18,7 @@ Sem `IA_API_KEY`, o servidor sobe e as demais telas funcionam, mas a correção 
 
 ### IA
 
-Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula, turma ou perfil do aluno). O plano tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
+Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula ou perfil do aluno). O plano tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
 
 **Trocar de IA.** O corretor só conhece a interface `ia.Provedor` (`internal/ia/ia.go`), que recebe as instruções, o texto e o JSON Schema da resposta e devolve o JSON preenchido. A implementação atual, `ia.ChatCompativel` (`internal/ia/chat_compativel.go`), fala o formato padrão de chat (`/chat/completions`, criado pela OpenAI e adotado pela maioria dos serviços; o Gemini é chamado por ele), então qualquer serviço compatível (Groq, OpenRouter, Ollama, a OpenAI) funciona trocando só `IA_BASE_URL` e `IA_MODELO`. Para um serviço com API própria, crie outra implementação de `ia.Provedor` e escolha-a em `cmd/server/main.go`. As instruções enviadas à IA ficam em arquivos Markdown, um por tarefa, em `internal/corretor/instrucoes/` (`correcao.md` e `avaliacao.md`); veja o README dessa pasta. A montagem da mensagem e os formatos de resposta (JSON Schema) ficam em `internal/corretor/prompts.go`.
 
@@ -55,7 +55,7 @@ Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, 
 | `admin` | Cadastrar professores e outros usuários, definir critérios de correção, perfis sociolinguísticos e alerta de viés, ver textos, métricas e auditoria. **Não corrige.** |
 | `professor` | Importar, corrigir, revisar, enviar devolutivas |
 
-São os dois perfis previstos na POC. O estudante não tem conta: entra só por código e recebe a devolutiva pelo professor (PDF). Se o professor gerar um código de acesso, ele também envia redações e vê a devolutiva registrada pelas rotas públicas `/api/aluno/*`. Contas `leitura` de versões anteriores viram professor desativado na migração `003`; os códigos de acesso dos alunos estão na `004`; o admin decide se reativa.
+São os dois perfis previstos na POC. O estudante não usa o sistema: é identificado só pela matrícula e recebe a devolutiva do professor em PDF. Contas `leitura` de versões anteriores viram professor desativado na migração `003`; o admin decide se reativa. A migração `007` remove os códigos de acesso dos alunos, a turma e as redações de exemplo.
 
 ## Fluxo de um texto
 
@@ -81,7 +81,7 @@ H="Authorization: Bearer $TOKEN"
 # Importar dois arquivos (sem aluno_codigo, o nome do arquivo vira o código)
 curl -s -X POST $B/api/textos/importar -H "$H" \
   -F arquivos=@8A-07.docx -F arquivos=@8A-08.pdf \
-  -F turma="8º A" -F grupo=Rural -F consentimento=true
+  -F grupo=Rural -F consentimento=true
 
 # Corrigir e esperar
 curl -s -X POST "$B/api/textos/ID/corrigir?aguardar=true" -H "$H"
@@ -113,10 +113,10 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `GET/POST /api/usuarios`                          | admin             | Lista e cria usuários `{nome, email, senha, perfil}`                                                     |
 | `PATCH /api/usuarios/{id}`                        | admin             | Altera `nome`, `perfil`, `ativo` ou `senha` (encerra as sessões do usuário)                              |
 | `GET /api/auditoria?limite=`                      | admin             | Quem fez o quê, sem conteúdo dos textos                                                                  |
-| `GET /api/textos?status=&turma=&grupo=&aluno=`    | todos             | Lista textos com contagem de apontamentos e pendências                                                   |
-| `POST /api/textos`                                | professor         | Cria a partir de texto colado `{aluno_codigo, turma, grupo, titulo, conteudo, origem_id, consentimento}` |
+| `GET /api/textos?status=&grupo=&aluno=&proposta=` | todos             | Lista textos com contagem de apontamentos e pendências                                                   |
+| `POST /api/textos`                                | professor         | Cria a partir de texto colado `{aluno_codigo, grupo, titulo, conteudo, origem_id, consentimento}`       |
 | `POST /api/textos/importar`                       | professor         | `multipart/form-data` com até 20 `arquivos` (PDF, TXT, DOCX) e os mesmos campos                          |
-|                                                   |                   | `proposta_id` (opcional, em ambas as formas): turma e título vêm da proposta; proposta encerrada recusa  |
+|                                                   |                   | `proposta_id` (opcional, em ambas as formas): proposta encerrada recusa                                  |
 | `GET /api/textos/{id}`                            | todos             | Texto com apontamentos                                                                                   |
 | `DELETE /api/textos/{id}`                         | professor         | Exclui o texto                                                                                           |
 | `POST /api/textos/{id}/corrigir`                  | professor         | Corrige com a IA; `?aguardar=true` opcional                                                              |
@@ -127,16 +127,10 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST /api/textos/{id}/enviar`                    | professor         | Conclui e envia a devolutiva                                                                             |
 | `GET /api/textos/{id}/devolutiva`                 | todos             | Texto corrigido, segmentos para exibir e lista para a reescrita                                          |
 | `GET /api/propostas?situacao=`                    | todos             | Propostas de redação (abertas primeiro) com a contagem por situação, e os gêneros aceitos                |
-| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, turmas, prazo, modalidade}` (`enem` ou `convencional`; padrão da config)      |
+| `POST /api/propostas`                             | professor         | `{tema, genero, enunciado, prazo, modalidade}` (`enem` ou `convencional`; padrão da config)              |
 | `GET/PATCH /api/propostas/{id}`                   | todos / professor | Consultar; alterar, encerrar (`encerrada: true`) ou reabrir                                              |
 | `DELETE /api/propostas/{id}`                      | professor         | Só propostas sem redações                                                                                |
-| `GET /api/codigos?turma=`                         | professor         | Alunos com código de acesso ativo (o código não é devolvido: fica só o hash)                             |
-| `POST /api/codigos`                               | professor         | `{alunos: [{aluno_codigo, turma, grupo}], consentimento: true}` → códigos (mostrados uma única vez)      |
-| `DELETE /api/codigos/{aluno}`                     | professor         | Revoga o código do aluno                                                                                 |
-| `POST /api/aluno/acesso`                          | público (código)  | `{codigo}` → matrícula, propostas abertas da turma, entregas e devolutivas                               |
-| `POST /api/aluno/entregas`                        | público (código)  | Texto (JSON) ou arquivo (multipart); reenviar troca o texto enquanto a correção não começou              |
-| `POST /api/aluno/devolutiva`                      | público (código)  | `{codigo, texto_id}` → devolutiva, só depois do envio pelo professor                                     |
-| `GET /api/metricas/decisoes.csv?turma=&proposta=` | todos             | Uma linha por decisão, sem conteúdo nem código do estudante (com `proposta_id`)                          |
+| `GET /api/metricas/decisoes.csv?proposta=`        | todos             | Uma linha por decisão, sem conteúdo nem código do estudante (com `proposta_id`)                          |
 
 `inicio` e `fim` dos apontamentos são posições em **unidades UTF-16** no `conteudo`, as mesmas de `String.prototype.slice` no navegador.
 
@@ -146,7 +140,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 
 - Estudantes entram por código, nunca pelo nome.
 - O banco recusa texto sem consentimento (`CHECK (consentimento = 1)`).
-- A IA recebe só o texto e os critérios. Código, turma e perfil sociolinguístico nunca saem do servidor.
+- A IA recebe só o texto e os critérios. Matrícula e perfil sociolinguístico nunca saem do servidor.
 - Logs e auditoria não guardam o conteúdo dos textos.
 - Senhas usam PBKDF2-SHA256 (600 mil iterações). Os tokens de sessão são guardados só como hash.
 
@@ -163,7 +157,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 - Seguem as mesmas regras da interface da POC.
 - Um grupo só gera alerta com pelo menos 3 decisões.
 
-**Banco.** SQLite com WAL atende bem a escala da POC (algumas turmas). As consultas estão isoladas em `internal/store`, então trocar por PostgreSQL afeta só o driver, os parâmetros e as migrações.
+**Banco.** SQLite com WAL atende bem a escala da POC (algumas centenas de redações). As consultas estão isoladas em `internal/store`, então trocar por PostgreSQL afeta só o driver, os parâmetros e as migrações.
 
 ## Estrutura
 

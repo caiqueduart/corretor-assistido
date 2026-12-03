@@ -60,7 +60,6 @@
                         <a class="inicio__proposta" [routerLink]="['/propostas', item.proposta.id]">
                             <span class="lista__titulo">{{ item.proposta.tema }}</span>
                             <span class="lista__detalhe">
-                                {{ item.proposta.turmas.join(' · ') }} ·
                                 <span
                                     [class.inicio__prazo--perto]="tomPrazo(item.proposta.prazo) === 'perto'"
                                     [class.inicio__prazo--vencido]="tomPrazo(item.proposta.prazo) === 'vencido'"
@@ -81,7 +80,7 @@
             <app-estado-vazio
                 icone="proposta"
                 titulo="Nenhuma proposta aberta"
-                texto="Organize as redações por proposta: tema, turmas e prazo."
+                texto="Organize as redações por proposta: tema, gênero e prazo."
             >
                 @if (!admin()) {
                     <a class="botao botao--pequeno" routerLink="/propostas">Criar proposta</a>
@@ -103,9 +102,7 @@
                         <li class="lista__item">
                             <span class="lista__textos">
                                 <span class="lista__titulo">{{ item.redacao.aluno }} · {{ item.redacao.titulo }}</span>
-                                <span class="lista__detalhe">
-                                    {{ item.redacao.turma }} · {{ item.feitas }} de {{ item.total }} decididos
-                                </span>
+                                <span class="lista__detalhe"> {{ item.feitas }} de {{ item.total }} decididos </span>
                                 <span class="progresso" aria-hidden="true">
                                     <span class="progresso__barra" [style.width.%]="item.progresso"></span>
                                 </span>
@@ -142,7 +139,6 @@
                                     {{ redacao.aluno }} · {{ redacao.titulo }}
                                 </a>
                                 <span class="lista__detalhe">
-                                    {{ redacao.turma }} ·
                                     <time
                                         [attr.datetime]="redacao.enviadaEm"
                                         [title]="redacao.enviadaEm | date: 'dd/MM/yyyy HH:mm'"

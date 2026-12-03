@@ -12,10 +12,10 @@ import (
 	"corretor-textual/internal/dominio"
 )
 
-const colsTexto = `t.id, t.aluno_codigo, t.turma, t.grupo, t.titulo, t.versao, t.origem_id, t.conteudo, t.status,
+const colsTexto = `t.id, t.aluno_codigo, t.grupo, t.titulo, t.versao, t.origem_id, t.conteudo, t.status,
 	t.consentimento, t.motor, t.criterios_usados, t.comentario_ia, t.comentario_professor,
 	t.descartados, t.erro_correcao, t.criado_por, t.criado_em, t.atualizado_em, t.avaliado_em, t.enviado_em, t.enviado_por,
-	t.proposta_id, t.origem_envio,
+	t.proposta_id,
 	COALESCE((SELECT p.modalidade FROM propostas p WHERE p.id = t.proposta_id), 'convencional'),
 	(SELECT COUNT(*) FROM notas n WHERE n.texto_id = t.id AND n.nota_professor IS NULL),
 	(SELECT COUNT(*) FROM apontamentos a WHERE a.texto_id = t.id),
@@ -28,10 +28,10 @@ func scanTexto(r interface{ Scan(...any) error }) (dominio.Texto, error) {
 	var consent int
 	var criado, atualizado int64
 	var avaliado, enviado sql.NullInt64
-	err := r.Scan(&t.ID, &t.AlunoCodigo, &t.Turma, &t.Grupo, &t.Titulo, &t.Versao, &origem, &t.Conteudo, &status,
+	err := r.Scan(&t.ID, &t.AlunoCodigo, &t.Grupo, &t.Titulo, &t.Versao, &origem, &t.Conteudo, &status,
 		&consent, &t.Motor, &crit, &t.ComentarioIA, &t.ComentarioProfessor,
 		&t.Descartados, &t.ErroCorrecao, &criadoPor, &criado, &atualizado, &avaliado, &enviado, &enviadoPor,
-		&proposta, &t.Origem, &t.Modalidade, &t.NotasPendentes, &t.TotalApontamento, &t.Pendentes)
+		&proposta, &t.Modalidade, &t.NotasPendentes, &t.TotalApontamento, &t.Pendentes)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return t, ErrNaoEncontrado
@@ -121,9 +121,6 @@ func (s *Store) CriarTexto(ctx context.Context, t dominio.Texto) (dominio.Texto,
 	if t.CriteriosUsados == nil {
 		t.CriteriosUsados = []string{}
 	}
-	if t.Origem == "" {
-		t.Origem = dominio.OrigemProfessor
-	}
 	crit, _ := json.Marshal(t.CriteriosUsados)
 	var avaliado, enviado any
 	if t.AvaliadoEm != nil {
@@ -137,13 +134,13 @@ func (s *Store) CriarTexto(ctx context.Context, t dominio.Texto) (dominio.Texto,
 		return t, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO textos (id, aluno_codigo, turma, grupo, titulo, versao, origem_id, conteudo, status,
+	_, err = tx.ExecContext(ctx, `INSERT INTO textos (id, aluno_codigo, grupo, titulo, versao, origem_id, conteudo, status,
 		consentimento, motor, criterios_usados, comentario_ia, comentario_professor, descartados, erro_correcao,
-		criado_por, criado_em, atualizado_em, avaliado_em, enviado_em, enviado_por, proposta_id, origem_envio)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.ID, t.AlunoCodigo, t.Turma, t.Grupo, t.Titulo, t.Versao, nulo(t.OrigemID), t.Conteudo, string(t.Status),
+		criado_por, criado_em, atualizado_em, avaliado_em, enviado_em, enviado_por, proposta_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.ID, t.AlunoCodigo, t.Grupo, t.Titulo, t.Versao, nulo(t.OrigemID), t.Conteudo, string(t.Status),
 		b2i(t.Consentimento), t.Motor, string(crit), t.ComentarioIA, t.ComentarioProfessor, t.Descartados, t.ErroCorrecao,
-		nulo(t.CriadoPor), ms(t.CriadoEm), ms(t.AtualizadoEm), avaliado, enviado, nulo(t.EnviadoPor), nulo(t.PropostaID), t.Origem)
+		nulo(t.CriadoPor), ms(t.CriadoEm), ms(t.AtualizadoEm), avaliado, enviado, nulo(t.EnviadoPor), nulo(t.PropostaID))
 	if err != nil {
 		return t, err
 	}
@@ -194,7 +191,6 @@ func (s *Store) listarApontamentos(ctx context.Context, q consultor, textoID str
 
 type FiltroTextos struct {
 	Status      string
-	Turma       string
 	Grupo       string
 	AlunoCodigo string
 	PropostaID  string
@@ -210,7 +206,6 @@ func (f FiltroTextos) where() (string, []any) {
 		}
 	}
 	add("t.status = ?", f.Status)
-	add("t.turma = ?", f.Turma)
 	add("t.grupo = ?", f.Grupo)
 	add("t.aluno_codigo = ?", f.AlunoCodigo)
 	add("t.proposta_id = ?", f.PropostaID)

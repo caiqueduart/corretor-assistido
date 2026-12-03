@@ -13,17 +13,6 @@
     </div>
 
     <form class="exportar__acoes" (submit)="$event.preventDefault(); exportar()">
-        <div class="campo">
-            <label for="exportar-turma">Turma <span class="exportar__opcional">(opcional)</span></label>
-            <input
-                id="exportar-turma"
-                [value]="turma()"
-                placeholder="Todas as turmas"
-                autocomplete="off"
-                (input)="turma.set($any($event.target).value)"
-            />
-        </div>
-
         <button class="botao botao--primario" type="submit" [disabled]="baixando()">
             <app-icone nome="baixar" />
             {{ baixando() ? 'Exportando…' : 'Exportar decisões (CSV)' }}

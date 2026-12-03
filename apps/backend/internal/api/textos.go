@@ -23,7 +23,6 @@ import (
 
 type novoTexto struct {
 	AlunoCodigo   string `json:"aluno_codigo"`
-	Turma         string `json:"turma"`
 	Grupo         string `json:"grupo"`
 	Titulo        string `json:"titulo"`
 	Conteudo      string `json:"conteudo"`
@@ -55,7 +54,6 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 	}
 	t := dominio.Texto{
 		AlunoCodigo:   strings.TrimSpace(n.AlunoCodigo),
-		Turma:         strings.TrimSpace(n.Turma),
 		Grupo:         strings.TrimSpace(n.Grupo),
 		Titulo:        strings.TrimSpace(n.Titulo),
 		Conteudo:      extracao.Normalizar(n.Conteudo),
@@ -96,9 +94,6 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 		if propostaID == "" && o.PropostaID != nil {
 			propostaID = *o.PropostaID // a reescrita fica na mesma proposta
 		}
-		if t.Turma == "" {
-			t.Turma = o.Turma
-		}
 		if t.Titulo == "" {
 			t.Titulo = o.Titulo
 		}
@@ -114,12 +109,6 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 		if p.Encerrada {
 			return t, invalido("proposta_encerrada", "Esta proposta está encerrada. Reabra-a para importar novas redações.")
 		}
-		if t.Turma == "" && len(p.Turmas) == 1 {
-			t.Turma = p.Turmas[0]
-		}
-		if t.Turma != "" && !slices.Contains(p.Turmas, t.Turma) {
-			return t, invalido("turma_fora_da_proposta", "A turma não faz parte desta proposta. Use: "+strings.Join(p.Turmas, ", ")+".")
-		}
 		if t.Titulo == "" {
 			t.Titulo = string([]rune(p.Tema)[:min(len([]rune(p.Tema)), 120)])
 		}
@@ -128,7 +117,7 @@ func (s *Servidor) preparar(ctx context.Context, n novoTexto, cfg dominio.Config
 	if t.AlunoCodigo == "" {
 		return t, invalido("aluno_obrigatorio", dominio.MensagemMatricula)
 	}
-	for _, e := range []*erroValidacao{excede("aluno_codigo", t.AlunoCodigo, 40), excede("turma", t.Turma, 30), excede("titulo", t.Titulo, 120)} {
+	for _, e := range []*erroValidacao{excede("aluno_codigo", t.AlunoCodigo, 40), excede("titulo", t.Titulo, 120)} {
 		if e != nil {
 			return t, e
 		}
@@ -191,7 +180,7 @@ func valorBool(v string) bool {
 }
 
 // importarTextos recebe multipart/form-data com um ou mais "arquivos" (PDF, TXT ou DOCX)
-// e os campos aluno_codigo, turma, grupo, titulo, origem_id e consentimento.
+// e os campos aluno_codigo, grupo, titulo, origem_id e consentimento.
 func (s *Servidor) importarTextos(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
 	maxArq := int64(s.cfg.MaxUploadMB) << 20
 	r.Body = http.MaxBytesReader(w, r.Body, maxArq*maxArquivos+(1<<20))
@@ -221,7 +210,6 @@ func (s *Servidor) importarTextos(w http.ResponseWriter, r *http.Request, u domi
 	}
 	base := novoTexto{
 		AlunoCodigo:   r.FormValue("aluno_codigo"),
-		Turma:         r.FormValue("turma"),
 		Grupo:         r.FormValue("grupo"),
 		Titulo:        r.FormValue("titulo"),
 		OrigemID:      r.FormValue("origem_id"),
@@ -299,7 +287,7 @@ func primeiraMaiuscula(s string) string {
 
 func (s *Servidor) listarTextos(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
 	q := r.URL.Query()
-	f := store.FiltroTextos{Status: q.Get("status"), Turma: q.Get("turma"), Grupo: q.Get("grupo"), AlunoCodigo: q.Get("aluno"), PropostaID: q.Get("proposta")}
+	f := store.FiltroTextos{Status: q.Get("status"), Grupo: q.Get("grupo"), AlunoCodigo: q.Get("aluno"), PropostaID: q.Get("proposta")}
 	if f.Status != "" && !dominio.Status(f.Status).Valido() {
 		falha(w, http.StatusBadRequest, "status_invalido", "Use status pendente, corrigindo, revisao ou concluido.")
 		return

@@ -20,7 +20,6 @@ import { EstadoVazio } from '../../../shared/estado-vazio/estado-vazio';
 import { Icone, NomeIcone } from '../../../shared/icone/icone';
 import { normalizar } from '../../../layout/busca-rapida/busca';
 import { PropostasService } from '../../../core/propostas/propostas.service';
-import { ChamadaService } from '../../../core/alunos/chamada.service';
 
 type Aba = 'revisar' | 'aguardando' | 'devolvidas' | 'todas';
 
@@ -78,7 +77,6 @@ const ABAS: readonly DefinicaoAba[] = [
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FilaPage {
-    protected readonly chamada = inject(ChamadaService);
     protected readonly redacoes = inject(RedacoesService);
     private readonly avisos = inject(AvisosService);
 
@@ -87,39 +85,23 @@ export class FilaPage {
 
     protected readonly aba = signal<Aba>('revisar');
     protected readonly busca = signal('');
-    protected readonly turma = signal('');
     /** '' = todas, 'avulsas' = sem proposta, ou o id da proposta. */
     protected readonly proposta = signal('');
     protected readonly modalidade = signal<Modalidade | ''>('');
     protected readonly propostas = inject(PropostasService);
 
-    protected readonly turmas = computed(() =>
-        [
-            ...new Set(
-                this.redacoes
-                    .redacoes()
-                    .map((r) => r.turma)
-                    .filter(Boolean),
-            ),
-        ].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    );
-
-    /** Redações que passam pela busca e pelo filtro de turma (antes de separar por aba). */
+    /** Redações que passam pela busca e pelos filtros (antes de separar por aba). */
     private readonly filtradas = computed(() => {
         const termo = normalizar(this.busca());
-        const turma = this.turma();
 
         return [...this.redacoes.redacoes()]
-            .filter((r) => !turma || r.turma === turma)
             .filter((r) => !this.modalidade() || (r.modalidade ?? 'convencional') === this.modalidade())
             .filter((r) => {
                 const proposta = this.proposta();
 
                 return !proposta || (proposta === 'avulsas' ? !r.propostaId : r.propostaId === proposta);
             })
-            .filter(
-                (r) => !termo || normalizar(`${r.aluno} ${this.chamada.rotulo(r.aluno)} ${r.titulo}`).includes(termo),
-            )
+            .filter((r) => !termo || normalizar(`${r.aluno} ${r.titulo}`).includes(termo))
             .sort((a, b) => b.criadaEm.localeCompare(a.criadaEm));
     });
 
@@ -165,13 +147,10 @@ export class FilaPage {
             }),
     );
 
-    protected readonly temFiltro = computed(
-        () => !!(this.busca().trim() || this.turma() || this.proposta() || this.modalidade()),
-    );
+    protected readonly temFiltro = computed(() => !!(this.busca().trim() || this.proposta() || this.modalidade()));
 
     protected limparFiltros(): void {
         this.busca.set('');
-        this.turma.set('');
         this.proposta.set('');
         this.modalidade.set('');
     }

@@ -10,7 +10,7 @@ web
 
 ## Users
 
-- **Professor de Língua Portuguesa** do ensino fundamental (8º e 9º ano, _inferido do protótipo_). Importa as produções dos alunos, revisa a correção da IA e libera a devolutiva. É quem usa a ferramenta no dia a dia, geralmente no computador da escola ou de casa, com várias redações por turma.
+- **Professor de Língua Portuguesa** do ensino fundamental (8º e 9º ano, _inferido do protótipo_). Importa as produções dos alunos, revisa a correção da IA e libera a devolutiva. É quem usa a ferramenta no dia a dia, geralmente no computador da escola ou de casa, com várias redações por proposta.
 - **Administrador do sistema**: cadastra professores e demais usuários, define os critérios de correção e acompanha a auditoria. Não corrige redações.
 - **Estudante**: não acessa o sistema nesta POC; recebe do professor o PDF da devolutiva validada.
 
@@ -26,7 +26,7 @@ A IA nunca fala direto com o estudante. O professor é o filtro obrigatório e a
 
 ## Operating Context
 
-Fluxo: importar texto (PDF, TXT ou DOCX) com código do aluno, turma, perfil sociolinguístico e consentimento da família → IA corrige → professor revisa apontamento a apontamento → registra a devolutiva → gera o PDF e entrega ao aluno → aluno reescreve → v2 entra no mesmo ciclo e mostra o ganho.
+Fluxo: importar texto (PDF, TXT ou DOCX) com a matrícula do aluno, perfil sociolinguístico e consentimento da família → IA corrige → professor revisa apontamento a apontamento → registra a devolutiva → gera o PDF e entrega ao aluno → aluno reescreve → v2 entra no mesmo ciclo e mostra o ganho.
 
 ## Capabilities and Constraints
 
@@ -40,7 +40,7 @@ Fluxo: importar texto (PDF, TXT ou DOCX) com código do aluno, turma, perfil soc
 
 ## Evidence on Hand
 
-- Não há textos de exemplo no sistema: as redações entram pela importação do professor ou pelo envio do aluno com código de acesso. Os dados fictícios ficam só nos testes.
+- Não há textos de exemplo no sistema: as redações entram só pela importação do professor (o aluno não usa o sistema). Os dados fictícios ficam só nos testes.
 - Não há logotipo, identidade visual oficial nem depoimentos.
 
 ## Product Principles

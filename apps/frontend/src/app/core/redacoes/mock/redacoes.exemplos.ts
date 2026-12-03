@@ -5,7 +5,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-01',
         aluno: '8A-03',
-        turma: '8º A',
         perfil: 'Urbano',
         titulo: 'A noite sem luz',
         versao: 1,
@@ -97,7 +96,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-02',
         aluno: '8A-03',
-        turma: '8º A',
         perfil: 'Urbano',
         titulo: 'A noite sem luz',
         versao: 2,
@@ -127,7 +125,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-03',
         aluno: '8A-12',
-        turma: '8º A',
         perfil: 'Rural',
         titulo: 'A feira de sábado',
         versao: 1,
@@ -243,7 +240,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-04',
         aluno: '8A-12',
-        turma: '8º A',
         perfil: 'Rural',
         titulo: 'A feira de sábado',
         versao: 2,
@@ -297,7 +293,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-05',
         aluno: '9B-07',
-        turma: '9º B',
         perfil: 'Migrante de outra região',
         titulo: 'São João com a vó',
         versao: 1,
@@ -375,7 +370,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-08',
         aluno: '8A-20',
-        turma: '8º A',
         perfil: 'Não informado',
         titulo: 'A final do campeonato',
         versao: 1,
@@ -453,7 +447,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-06',
         aluno: '9B-02',
-        turma: '9º B',
         perfil: 'Bilíngue / outra língua materna',
         titulo: 'Minha escola nova',
         versao: 1,
@@ -470,7 +463,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
     {
         id: 'd-07',
         aluno: '9B-15',
-        turma: '9º B',
         perfil: 'Urbano',
         titulo: 'Redes sociais',
         versao: 1,

@@ -20,13 +20,11 @@ export interface ApontamentoApi {
 export interface TextoApi {
     readonly id: string;
     readonly aluno_codigo: string;
-    readonly turma: string;
     readonly grupo: string;
     readonly titulo: string;
     readonly versao: number;
     readonly origem_id: string | null;
     readonly proposta_id?: string | null;
-    readonly origem?: 'professor' | 'aluno';
     readonly conteudo: string;
     readonly status: StatusApi;
     readonly comentario_ia: string;
@@ -102,13 +100,11 @@ export function deTextoApi(t: TextoApi): Redacao {
     return {
         id: t.id,
         aluno: t.aluno_codigo,
-        turma: t.turma,
         perfil: t.grupo,
         titulo: t.titulo || 'Sem título',
         versao: t.versao,
         origemId: t.origem_id,
         propostaId: t.proposta_id ?? null,
-        origem: t.origem ?? 'professor',
         conteudo: t.conteudo,
         status: STATUS[t.status] ?? 'aguardando-ia',
         apontamentos: (t.apontamentos ?? []).map(deApontamentoApi),

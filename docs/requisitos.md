@@ -15,10 +15,9 @@ Prioridades: **Alta** (indispensável para o lançamento), **Média** (important
 | RF07 | O professor deve poder ajustar o resultado da IA antes de validá-lo.               | Alta       |
 | RF08 | O administrador deve cadastrar os professores e os demais usuários.                | Alta       |
 | RF09 | O professor deve gerar a devolutiva validada em PDF para entregar ao aluno.        | Alta       |
-| RF10 | O professor deve organizar as redações em propostas (tema, gênero, turmas, prazo). | Média      |
-| RF11 | O aluno pode enviar a redação e ver a devolutiva registrada com um código de acesso, sem conta. | Média      |
-| RF12 | A correção deve dar nota por critério, com justificativa, pontos a melhorar e sugestão, em duas modalidades: modelo ENEM (5 competências de 0 a 200, total até 1000) e convencional (gramática, coesão, coerência, argumentação, estrutura e clareza, de 0 a 10). | Alta       |
-| RF13 | O administrador deve definir a modalidade padrão das propostas e os critérios e pesos da correção convencional. | Média      |
+| RF10 | O professor deve organizar as redações em propostas (tema, gênero, prazo).         | Média      |
+| RF11 | A correção deve dar nota por critério, com justificativa, pontos a melhorar e sugestão, em duas modalidades: modelo ENEM (5 competências de 0 a 200, total até 1000) e convencional (gramática, coesão, coerência, argumentação, estrutura e clareza, de 0 a 10). | Alta       |
+| RF12 | O administrador deve definir a modalidade padrão das propostas e os critérios e pesos da correção convencional. | Média      |
 
 ## Perfis
 
@@ -27,7 +26,7 @@ Prioridades: **Alta** (indispensável para o lançamento), **Média** (important
 | Administrador | Cadastrar e gerenciar usuários, definir critérios e perfis sociolinguísticos, ver a auditoria.                                 |
 | Professor     | Criar propostas, importar redações, pedir a correção da IA, aceitar, recusar ou ajustar, registrar a devolutiva e gerar o PDF. |
 
-O estudante não tem conta: é identificado pela matrícula (o nome nunca entra no sistema) e recebe do professor o PDF da devolutiva validada. Se o professor gerar um código de acesso, o estudante também pode enviar redações e ver a devolutiva registrada na Área do aluno (RF11). O administrador não corrige redações.
+O estudante não usa o sistema: é identificado só pela matrícula (nome e turma não entram no sistema) e recebe do professor, por fora, o PDF da devolutiva validada. O administrador não corrige redações.
 
 ## Critérios de correção
 
@@ -45,7 +44,7 @@ O estudante não tem conta: é identificado pela matrícula (o nome nunca entra 
 | RN03 | Só o professor importa, corrige, valida e registra devolutivas.                         |
 | RN04 | O PDF da devolutiva só pode ser gerado depois do registro, com as correções validadas.  |
 | RN05 | As notas da IA são sugestões: a devolutiva só é registrada com todas as notas validadas pelo professor, e só a nota dele chega ao estudante. |
-| RN06 | O estudante é identificado pela matrícula; matrícula, turma e perfil nunca vão para a IA. |
+| RN06 | O estudante é identificado pela matrícula; matrícula e perfil nunca vão para a IA.        |
 
 ## Requisitos não funcionais
 

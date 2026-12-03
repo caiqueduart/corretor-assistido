@@ -3,7 +3,7 @@ package corretor
 // Montagem dos pedidos enviados à IA: a mensagem com o texto e o formato da
 // resposta (JSON Schema). As instruções (o tom e as regras da correção) ficam
 // em instrucoes/*.md, carregadas por instrucoes.go. Só o texto, o tema e os
-// critérios entram nos pedidos: matrícula, turma e perfil do estudante nunca
+// critérios entram nos pedidos: matrícula e perfil do estudante nunca
 // saem do servidor.
 
 import (

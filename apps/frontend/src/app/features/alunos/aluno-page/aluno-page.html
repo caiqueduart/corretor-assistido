@@ -11,8 +11,8 @@
     }
 } @else if (aluno(); as atual) {
     <header class="aluno__topo">
-        <h1 class="aluno__titulo">{{ chamada.rotulo(atual.codigo) }}</h1>
-        <p class="aluno__nota">Matrícula {{ atual.codigo }} · {{ atual.turma }} · {{ atual.perfil }}</p>
+        <h1 class="aluno__titulo">Matrícula {{ atual.codigo }}</h1>
+        <p class="aluno__nota">{{ atual.perfil }}</p>
     </header>
 
     <section class="aluno__bloco" aria-labelledby="titulo-versoes">
@@ -48,8 +48,7 @@
                             <th scope="row">
                                 {{ item.redacao.titulo }}
                                 <span class="aluno__nota">
-                                    {{ item.redacao.versao === 1 ? '1ª versão' : 'Reescrita' }} ·
-                                    {{ item.redacao.turma }}
+                                    {{ item.redacao.versao === 1 ? '1ª versão' : 'Reescrita' }}
                                 </span>
                             </th>
                             <td>

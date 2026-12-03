@@ -33,10 +33,8 @@ type Servidor struct {
 	cancelar  context.CancelFunc
 	jobs      sync.WaitGroup
 	limitador *auth.Limitador
-	// limitadorAluno limita códigos de acesso errados por IP nas rotas públicas do aluno.
-	limitadorAluno *auth.Limitador
-	mux            *http.ServeMux
-	obs            *observabilidade.Metricas
+	mux       *http.ServeMux
+	obs       *observabilidade.Metricas
 }
 
 // Novo monta o servidor. prov pode ser nil: o sistema funciona, mas a correção
@@ -46,9 +44,8 @@ func Novo(st *store.Store, cfg config.Config, log *slog.Logger, prov ia.Provedor
 	s := &Servidor{
 		st: st, cfg: cfg, log: log,
 		fila: make(chan struct{}, cfg.CorrecaoConcorrencia), ctx: ctx, cancelar: cancel,
-		limitador:      auth.NovoLimitador(5, 15*time.Minute),
-		limitadorAluno: auth.NovoLimitador(10, 15*time.Minute),
-		mux:            http.NewServeMux(),
+		limitador: auth.NovoLimitador(5, 15*time.Minute),
+		mux:       http.NewServeMux(),
 	}
 	if prov != nil {
 		s.corretor = &corretor.Corretor{IA: prov}
@@ -121,15 +118,6 @@ func (s *Servidor) rotas() {
 	m.Handle("GET /api/propostas/{id}", s.com(todos, s.obterProposta))
 	m.Handle("PATCH /api/propostas/{id}", s.com(professores, s.alterarProposta))
 	m.Handle("DELETE /api/propostas/{id}", s.com(professores, s.excluirProposta))
-
-	m.Handle("GET /api/codigos", s.com(professores, s.listarCodigos))
-	m.Handle("POST /api/codigos", s.com(professores, s.gerarCodigos))
-	m.Handle("DELETE /api/codigos/{aluno}", s.com(professores, s.revogarCodigo))
-
-	// Rotas públicas do aluno: autenticadas só pelo código de acesso.
-	m.HandleFunc("POST /api/aluno/acesso", s.acessoAluno)
-	m.HandleFunc("POST /api/aluno/entregas", s.entregaDoAluno)
-	m.HandleFunc("POST /api/aluno/devolutiva", s.devolutivaDoAluno)
 
 	m.Handle("GET /api/metricas/decisoes.csv", s.com(todos, s.decisoesCSV))
 

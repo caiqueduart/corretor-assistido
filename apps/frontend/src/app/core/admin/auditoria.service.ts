@@ -59,33 +59,21 @@ export const ROTULO_ACAO: Readonly<Record<string, string>> = {
     alterar_config: 'Alterou a configuração',
     criar_texto: 'Importou texto',
     excluir_texto: 'Excluiu texto',
-    carregar_exemplos: 'Carregou textos de exemplo',
-    remover_exemplos: 'Removeu textos de exemplo',
     corrigir: 'Pediu a correção',
     decidir_todos: 'Decidiu toda a correção',
     enviar_devolutiva: 'Registrou devolutiva',
     criar_proposta: 'Criou proposta',
     alterar_proposta: 'Alterou proposta',
     excluir_proposta: 'Excluiu proposta',
-    gerar_codigos: 'Gerou códigos de acesso',
-    revogar_codigo: 'Revogou código de acesso',
-    entrega_aluno: 'Enviou redação pela Área do aluno',
-    reenvio_aluno: 'Trocou o texto pela Área do aluno',
 };
 
-/** Ações feitas pelo próprio aluno (sem usuário logado). */
-const ACOES_DO_ALUNO = new Set(['entrega_aluno', 'reenvio_aluno']);
-
-/** Quem fez: o nome do usuário, "Aluno" nas ações da Área do aluno ou "Sistema". */
-export function autorDe(
-    registro: Pick<RegistroAuditoria, 'usuarioId' | 'acao'>,
-    nomes: ReadonlyMap<string, string>,
-): string {
+/** Quem fez: o nome do usuário ou "Sistema". */
+export function autorDe(registro: Pick<RegistroAuditoria, 'usuarioId'>, nomes: ReadonlyMap<string, string>): string {
     if (registro.usuarioId) {
         return nomes.get(registro.usuarioId) ?? 'Usuário removido';
     }
 
-    return ACOES_DO_ALUNO.has(registro.acao) ? 'Aluno' : 'Sistema';
+    return 'Sistema';
 }
 
 export function rotuloAcao(acao: string): string {
@@ -127,9 +115,6 @@ export function descreverDetalhe(registro: Pick<RegistroAuditoria, 'acao' | 'det
 
             return [p.get('versao') && `versão ${p.get('versao')}`, deOnde].filter(Boolean).join(' · ');
         }
-        case 'carregar_exemplos':
-        case 'remover_exemplos':
-            return `${detalhe} ${detalhe === '1' ? 'texto' : 'textos'}`;
         case 'corrigir': {
             const modelo = p.get('modelo');
             const motor = p.get('motor') === 'ia' ? (modelo ? `IA (${modelo})` : 'IA') : p.get('motor');
@@ -182,13 +167,11 @@ export function descreverAlvo(
             // No login, o alvo é o próprio autor; repetir o nome não ajuda.
             return acao === 'login' ? '' : (nomes.get(entidadeId) ?? `usuário ${entidadeId.slice(0, 8)}`);
         case 'texto':
-            return entidadeId ? `texto ${entidadeId.slice(0, 8)}` : 'textos de exemplo';
+            return `texto ${entidadeId.slice(0, 8)}`;
         case 'configuracao':
             return 'configuração da correção';
         case 'proposta':
             return 'proposta de redação';
-        case 'codigo':
-            return entidadeId ? `aluno ${entidadeId}` : '';
         default:
             return entidadeId ? `${entidade} ${entidadeId}` : entidade;
     }

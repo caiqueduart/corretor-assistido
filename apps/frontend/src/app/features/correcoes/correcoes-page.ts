@@ -2,7 +2,6 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { ChamadaService } from '../../core/alunos/chamada.service';
 import { PropostasService } from '../../core/propostas/propostas.service';
 import {
     Modalidade,
@@ -22,7 +21,6 @@ type Situacao = 'todas' | 'validar' | 'validadas' | 'devolvidas';
 
 export interface LinhaCorrecao {
     readonly redacao: Redacao;
-    readonly aluno: string;
     readonly proposta: string;
     readonly modalidade: Modalidade;
     /** Nota final (do professor) quando todas as notas foram validadas; senão, a sugestão da IA. */
@@ -44,12 +42,10 @@ export interface LinhaCorrecao {
 export class CorrecoesPage {
     protected readonly redacoes = inject(RedacoesService);
     private readonly propostas = inject(PropostasService);
-    private readonly chamada = inject(ChamadaService);
 
     protected readonly rotuloModalidade = ROTULO_MODALIDADE;
     protected readonly situacao = signal<Situacao>('todas');
     protected readonly modalidade = signal<Modalidade | ''>('');
-    protected readonly turma = signal('');
     protected readonly busca = signal('');
 
     protected readonly situacoes: readonly { id: Situacao; rotulo: string }[] = [
@@ -72,7 +68,6 @@ export class CorrecoesPage {
 
                 return {
                     redacao,
-                    aluno: this.chamada.rotulo(redacao.aluno),
                     proposta: this.propostas.proposta(redacao.propostaId ?? '')?.tema ?? 'Redação avulsa',
                     modalidade: modalidadeDasNotas(notas),
                     nota: formatarNota(usada.valor, usada.maximo),
@@ -83,12 +78,6 @@ export class CorrecoesPage {
                 };
             })
             .sort((a, b) => Number(a.validada) - Number(b.validada) || b.quando.localeCompare(a.quando)),
-    );
-
-    protected readonly turmas = computed(() =>
-        [...new Set(this.linhas().map((l) => l.redacao.turma))]
-            .filter(Boolean)
-            .sort((a, b) => a.localeCompare(b, 'pt-BR')),
     );
 
     protected readonly contagem = computed(() => {
@@ -135,8 +124,7 @@ export class CorrecoesPage {
                     (situacao === 'validadas' && l.validada) ||
                     (situacao === 'devolvidas' && l.redacao.status === 'devolvida')) &&
                 (!this.modalidade() || l.modalidade === this.modalidade()) &&
-                (!this.turma() || l.redacao.turma === this.turma()) &&
-                (!busca || `${l.aluno} ${l.redacao.titulo} ${l.proposta}`.toLowerCase().includes(busca))
+                (!busca || `${l.redacao.aluno} ${l.redacao.titulo} ${l.proposta}`.toLowerCase().includes(busca))
             );
         });
     });
@@ -144,7 +132,6 @@ export class CorrecoesPage {
     protected limpar(): void {
         this.situacao.set('todas');
         this.modalidade.set('');
-        this.turma.set('');
         this.busca.set('');
     }
 }

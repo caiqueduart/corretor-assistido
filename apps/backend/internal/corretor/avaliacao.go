@@ -19,7 +19,7 @@ type NotaBruta struct {
 }
 
 // PedidoAvaliacao reúne o que a IA recebe para dar as notas. Só o texto, o tema e os itens:
-// matrícula, turma e perfil do aluno nunca saem do servidor.
+// matrícula e perfil do aluno nunca saem do servidor.
 type PedidoAvaliacao struct {
 	Modalidade string
 	Texto      string

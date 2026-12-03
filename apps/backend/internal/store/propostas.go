@@ -3,14 +3,13 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
 	"corretor-textual/internal/dominio"
 )
 
-const colsProposta = `p.id, p.tema, p.genero, p.enunciado, p.turmas, p.prazo, p.encerrada, p.modalidade, p.criado_por, p.criado_em, p.atualizado_em,
+const colsProposta = `p.id, p.tema, p.genero, p.enunciado, p.prazo, p.encerrada, p.modalidade, p.criado_por, p.criado_em, p.atualizado_em,
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id),
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id AND t.status IN ('pendente', 'corrigindo')),
 	(SELECT COUNT(*) FROM textos t WHERE t.proposta_id = p.id AND t.status = 'revisao'),
@@ -18,12 +17,11 @@ const colsProposta = `p.id, p.tema, p.genero, p.enunciado, p.turmas, p.prazo, p.
 
 func scanProposta(r interface{ Scan(...any) error }) (dominio.Proposta, error) {
 	var p dominio.Proposta
-	var turmas string
 	var prazo, criadoPor sql.NullString
 	var encerrada int
 	var criado, atualizado int64
 	c := &p.Contagem
-	err := r.Scan(&p.ID, &p.Tema, &p.Genero, &p.Enunciado, &turmas, &prazo, &encerrada, &p.Modalidade, &criadoPor, &criado, &atualizado,
+	err := r.Scan(&p.ID, &p.Tema, &p.Genero, &p.Enunciado, &prazo, &encerrada, &p.Modalidade, &criadoPor, &criado, &atualizado,
 		&c.Total, &c.AguardandoIA, &c.Revisao, &c.Concluidos)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -31,8 +29,6 @@ func scanProposta(r interface{ Scan(...any) error }) (dominio.Proposta, error) {
 		}
 		return p, err
 	}
-	p.Turmas = []string{}
-	_ = json.Unmarshal([]byte(turmas), &p.Turmas)
 	p.Prazo = strNula(prazo)
 	p.Encerrada = encerrada == 1
 	p.CriadoPor = strNula(criadoPor)
@@ -47,10 +43,9 @@ func (s *Store) CriarProposta(ctx context.Context, p dominio.Proposta) (dominio.
 		p.ID = NovoID()
 	}
 	agora := ms(time.Now())
-	turmas, _ := json.Marshal(p.Turmas)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO propostas (id, tema, genero, enunciado, turmas, prazo, encerrada, modalidade, enem, criado_por, criado_em, atualizado_em)
-		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
-		p.ID, p.Tema, p.Genero, p.Enunciado, string(turmas), nulo(p.Prazo), p.Modalidade, b2i(p.Modalidade == dominio.ModalidadeEnem), nulo(p.CriadoPor), agora, agora)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO propostas (id, tema, genero, enunciado, prazo, encerrada, modalidade, enem, criado_por, criado_em, atualizado_em)
+		VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+		p.ID, p.Tema, p.Genero, p.Enunciado, nulo(p.Prazo), p.Modalidade, b2i(p.Modalidade == dominio.ModalidadeEnem), nulo(p.CriadoPor), agora, agora)
 	if err != nil {
 		return p, err
 	}
@@ -91,7 +86,6 @@ type AlteracaoProposta struct {
 	Tema        *string
 	Genero      *string
 	Enunciado   *string
-	Turmas      []string
 	Prazo       *string
 	LimparPrazo bool
 	Encerrada   *bool
@@ -112,9 +106,6 @@ func (s *Store) AtualizarProposta(ctx context.Context, id string, a AlteracaoPro
 	if a.Enunciado != nil {
 		atual.Enunciado = *a.Enunciado
 	}
-	if a.Turmas != nil {
-		atual.Turmas = a.Turmas
-	}
 	if a.LimparPrazo {
 		atual.Prazo = nil
 	} else if a.Prazo != nil {
@@ -126,9 +117,8 @@ func (s *Store) AtualizarProposta(ctx context.Context, id string, a AlteracaoPro
 	if a.Modalidade != nil {
 		atual.Modalidade = *a.Modalidade
 	}
-	turmas, _ := json.Marshal(atual.Turmas)
-	if _, err := s.db.ExecContext(ctx, `UPDATE propostas SET tema = ?, genero = ?, enunciado = ?, turmas = ?, prazo = ?, encerrada = ?, modalidade = ?, enem = ?, atualizado_em = ? WHERE id = ?`,
-		atual.Tema, atual.Genero, atual.Enunciado, string(turmas), nulo(atual.Prazo), b2i(atual.Encerrada), atual.Modalidade, b2i(atual.Modalidade == dominio.ModalidadeEnem), ms(time.Now()), id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE propostas SET tema = ?, genero = ?, enunciado = ?, prazo = ?, encerrada = ?, modalidade = ?, enem = ?, atualizado_em = ? WHERE id = ?`,
+		atual.Tema, atual.Genero, atual.Enunciado, nulo(atual.Prazo), b2i(atual.Encerrada), atual.Modalidade, b2i(atual.Modalidade == dominio.ModalidadeEnem), ms(time.Now()), id); err != nil {
 		return atual, err
 	}
 	return s.BuscarProposta(ctx, id)

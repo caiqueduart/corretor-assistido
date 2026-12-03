@@ -22,7 +22,6 @@ export class ExportarDecisoes {
     private readonly metricas = inject(MetricasService);
 
     protected readonly colunas = COLUNAS_DECISOES.join(', ');
-    protected readonly turma = signal('');
     protected readonly baixando = signal(false);
     protected readonly erro = signal<string | null>(null);
     protected readonly concluido = signal(false);
@@ -37,7 +36,7 @@ export class ExportarDecisoes {
         this.concluido.set(false);
 
         try {
-            await this.decisoes.baixar(this.turma(), this.metricas.proposta());
+            await this.decisoes.baixar(this.metricas.proposta());
             this.concluido.set(true);
             this.avisos.mostrar('Decisões exportadas', { texto: 'O arquivo CSV foi baixado.' });
         } catch (erro) {

@@ -18,17 +18,3 @@ export function matriculaValida(valor: string): boolean {
 
 export const validarMatricula: ValidatorFn = (controle) =>
     !controle.value || matriculaValida(String(controle.value)) ? null : { matricula: true };
-
-/** Lê várias matrículas (uma por linha, ou separadas por vírgula ou espaço), sem repetir. */
-export function lerMatriculas(texto: string): { validas: string[]; invalidas: string[] } {
-    const itens = [
-        ...new Set(
-            texto
-                .split(/[\s,;]+/)
-                .map(normalizarMatricula)
-                .filter(Boolean),
-        ),
-    ];
-
-    return { validas: itens.filter(matriculaValida), invalidas: itens.filter((m) => !matriculaValida(m)) };
-}

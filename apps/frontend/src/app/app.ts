@@ -11,7 +11,6 @@ import { Avisos } from './layout/avisos/avisos';
 import { Confirmacao } from './layout/confirmacao/confirmacao';
 import { Topbar } from './layout/topbar/topbar';
 import { Icone, NomeIcone } from './shared/icone/icone';
-import { CodigosService } from './core/alunos/codigos.service';
 
 interface ItemNavegacao {
     readonly rota: string;
@@ -47,11 +46,6 @@ const SISTEMA: SecaoNavegacao = {
 
 const CHAVE_MENU = 'corretor.menu-recolhido';
 
-/** "/aluno" (área do aluno), mas não "/alunos" (tela dos professores). */
-export function ehAreaDoAluno(url: string): boolean {
-    return /^\/aluno(?:[/?#]|$)/.test(url);
-}
-
 function lerPreferenciaMenu(): boolean {
     try {
         return localStorage.getItem(CHAVE_MENU) === '1';
@@ -73,13 +67,9 @@ export class App {
     protected readonly redacoes = inject(RedacoesService);
     private readonly config = inject(ConfigService);
     private readonly propostas = inject(PropostasService);
-    private readonly codigos = inject(CodigosService);
 
     /** Menu lateral aberto no celular (no desktop ele fica sempre visível). */
     protected readonly menuAberto = signal(false);
-
-    /** A área do aluno é uma página à parte: nunca aparece dentro do menu dos professores. */
-    protected readonly areaDoAluno = signal(false);
 
     /** No desktop, menu recolhido mostra só os ícones. A preferência fica salva no navegador. */
     protected readonly recolhido = signal(lerPreferenciaMenu());
@@ -98,7 +88,6 @@ export class App {
                 this.redacoes.limpar();
                 this.config.limpar();
                 this.propostas.limpar();
-                this.codigos.limpar();
 
                 if (id) {
                     void this.redacoes.carregar();
@@ -115,7 +104,6 @@ export class App {
                 takeUntilDestroyed(),
             )
             .subscribe((evento) => {
-                this.areaDoAluno.set(ehAreaDoAluno(evento.urlAfterRedirects));
                 this.menuAberto.set(false);
                 this.focarConteudo();
             });

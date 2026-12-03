@@ -37,7 +37,6 @@ export class RedacoesMockApi extends RedacoesApi {
         const redacao: Redacao = {
             id: `r-${Date.now().toString(36)}`,
             aluno: nova.aluno.trim(),
-            turma: nova.turma.trim(),
             perfil: nova.perfil,
             titulo: nova.titulo.trim() || origem?.titulo || 'Sem título',
             versao: origem ? origem.versao + 1 : 1,

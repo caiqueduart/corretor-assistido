@@ -19,7 +19,7 @@ import (
 )
 
 // Pedido é o que o corretor manda para a IA. Só instruções, texto e esquema:
-// matrícula, turma e perfil do estudante nunca entram aqui.
+// matrícula e perfil do estudante nunca entram aqui.
 type Pedido struct {
 	Nome    string         // nome curto do formato pedido (ex.: "correcao")
 	Sistema string         // instruções

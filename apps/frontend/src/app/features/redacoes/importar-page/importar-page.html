@@ -12,7 +12,7 @@
 
 <app-cabecalho-pagina
     titulo="Importar redação"
-    descricao="Depois de importar, a IA corrige e você revisa. O aluno é identificado só por código."
+    descricao="Depois de importar, a IA corrige e você revisa. O aluno é identificado só pela matrícula."
 />
 
 <form class="importar" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
@@ -28,7 +28,7 @@
             >
                 <option value="">Sem proposta (redação avulsa)</option>
                 @for (opcao of abertas(); track opcao.id) {
-                    <option [value]="opcao.id">{{ opcao.tema }} · {{ opcao.turmas.join(', ') }}</option>
+                    <option [value]="opcao.id">{{ opcao.tema }} · {{ opcao.genero }}</option>
                 }
             </select>
             @if (escolhida(); as proposta) {
@@ -40,7 +40,17 @@
     </fieldset>
 
     <fieldset class="importar__bloco">
-        <legend class="importar__legenda">Texto do aluno</legend>
+        <legend class="importar__legenda">Redação</legend>
+
+        <div class="campo">
+            <label for="campo-titulo">Título <span class="importar__opcional">(opcional)</span></label>
+            <input
+                id="campo-titulo"
+                formControlName="titulo"
+                autocomplete="off"
+                [placeholder]="escolhida()?.tema ?? ''"
+            />
+        </div>
 
         @if (arquivo(); as escolhido) {
             <div class="importar__arquivo">
@@ -130,23 +140,9 @@
                             </p>
                         }
                     </div>
-
-                    <div class="campo">
-                        <label for="campo-nome">Nome do aluno <span class="importar__opcional">(opcional)</span></label>
-                        <input
-                            id="campo-nome"
-                            formControlName="nomeLocal"
-                            autocomplete="off"
-                            aria-describedby="dica-nome"
-                        />
-                        <p class="campo__dica" id="dica-nome">
-                            Fica só neste computador, para você reconhecer o aluno. Não vai para o servidor nem para a
-                            IA.
-                        </p>
-                    </div>
                 } @else {
                     <div class="campo">
-                        <label for="campo-existente">Aluno</label>
+                        <label for="campo-existente">Matrícula</label>
                         <select
                             id="campo-existente"
                             [value]="formulario.controls.aluno.value"
@@ -154,7 +150,7 @@
                         >
                             <option value="" disabled>Escolha o aluno</option>
                             @for (aluno of existentes(); track aluno.codigo) {
-                                <option [value]="aluno.codigo">{{ aluno.rotulo }} · {{ aluno.turma }}</option>
+                                <option [value]="aluno.codigo">{{ aluno.codigo }} · {{ aluno.perfil }}</option>
                             }
                         </select>
                         @if (formulario.controls.aluno.touched && formulario.controls.aluno.invalid) {
@@ -162,40 +158,6 @@
                         }
                     </div>
                 }
-            </div>
-
-            <div class="campo">
-                <label for="campo-turma">Turma</label>
-                @if (turmasDaProposta().length > 1) {
-                    <select id="campo-turma" formControlName="turma">
-                        <option value="" disabled>Escolha a turma</option>
-                        @for (turma of turmasDaProposta(); track turma) {
-                            <option [value]="turma">{{ turma }}</option>
-                        }
-                    </select>
-                } @else {
-                    <input
-                        id="campo-turma"
-                        formControlName="turma"
-                        autocomplete="off"
-                        placeholder="Ex.: 8º A"
-                        [readOnly]="turmasDaProposta().length === 1"
-                    />
-                }
-
-                @if (formulario.controls.turma.touched && formulario.controls.turma.invalid) {
-                    <p class="campo__erro">Informe a turma.</p>
-                }
-            </div>
-
-            <div class="campo">
-                <label for="campo-titulo">Título <span class="importar__opcional">(opcional)</span></label>
-                <input
-                    id="campo-titulo"
-                    formControlName="titulo"
-                    autocomplete="off"
-                    [placeholder]="escolhida()?.tema ?? ''"
-                />
             </div>
 
             <div class="campo">

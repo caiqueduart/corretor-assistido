@@ -22,7 +22,6 @@ const APONTAMENTO: ApontamentoApi = {
 const TEXTO: TextoApi = {
     id: 't1',
     aluno_codigo: '8A-07',
-    turma: '8º A',
     grupo: 'Rural',
     titulo: 'Minha cidade',
     versao: 1,
@@ -39,7 +38,6 @@ const TEXTO: TextoApi = {
 
 const NOVA: NovaRedacao = {
     aluno: ' Ipê Lilás ',
-    turma: '8º A',
     perfil: 'Rural',
     titulo: '',
     origemId: null,
@@ -145,11 +143,18 @@ describe('RedacoesHttpApi', () => {
     it('pede a correção, acompanha até o fim e explica a falha', async () => {
         api.intervaloCorrecaoMs = 0;
         const promessa = api.corrigirComIa('t1');
-        http.expectOne('/api/textos/t1/corrigir').flush({ ...TEXTO, status: 'corrigindo' }, { status: 202, statusText: 'Accepted' });
+        http.expectOne('/api/textos/t1/corrigir').flush(
+            { ...TEXTO, status: 'corrigindo' },
+            { status: 202, statusText: 'Accepted' },
+        );
         await new Promise((fim) => setTimeout(fim, 5));
         http.expectOne('/api/textos/t1').flush({ ...TEXTO, status: 'corrigindo' });
         await new Promise((fim) => setTimeout(fim, 5));
-        http.expectOne('/api/textos/t1').flush({ ...TEXTO, status: 'pendente', erro_correcao: 'A IA está sobrecarregada.' });
+        http.expectOne('/api/textos/t1').flush({
+            ...TEXTO,
+            status: 'pendente',
+            erro_correcao: 'A IA está sobrecarregada.',
+        });
 
         await expect(promessa).rejects.toThrow('A IA está sobrecarregada.');
     });
@@ -157,7 +162,10 @@ describe('RedacoesHttpApi', () => {
     it('devolve a correção pronta quando o texto sai de "corrigindo"', async () => {
         api.intervaloCorrecaoMs = 0;
         const promessa = api.corrigirComIa('t1');
-        http.expectOne('/api/textos/t1/corrigir').flush({ ...TEXTO, status: 'corrigindo' }, { status: 202, statusText: 'Accepted' });
+        http.expectOne('/api/textos/t1/corrigir').flush(
+            { ...TEXTO, status: 'corrigindo' },
+            { status: 202, statusText: 'Accepted' },
+        );
         await new Promise((fim) => setTimeout(fim, 5));
         http.expectOne('/api/textos/t1').flush(TEXTO);
 

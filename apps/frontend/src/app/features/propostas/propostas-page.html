@@ -20,7 +20,7 @@
         <app-estado-vazio
             icone="proposta"
             titulo="Nenhuma proposta ainda"
-            texto="Crie a primeira proposta com o tema e as turmas. Depois, importe as redações dentro dela."
+            texto="Crie a primeira proposta com o tema e o gênero. Depois, importe as redações dentro dela."
         >
             <button class="botao botao--primario botao--pequeno" type="button" (click)="criando.set(true)">
                 Nova proposta
@@ -47,7 +47,7 @@
             <input
                 id="busca-proposta"
                 type="search"
-                placeholder="Buscar por tema, gênero ou turma"
+                placeholder="Buscar por tema ou gênero"
                 [value]="busca()"
                 (input)="busca.set($any($event.target).value)"
             />
@@ -62,8 +62,8 @@
                 <li>
                     <a class="proposta" [routerLink]="['/propostas', proposta.id]">
                         <span class="proposta__meta"
-                            >{{ proposta.genero }}{{ proposta.modalidade === 'enem' ? ' · ENEM' : ' · Convencional' }} ·
-                            {{ proposta.turmas.join(', ') }}</span
+                            >{{ proposta.genero
+                            }}{{ proposta.modalidade === 'enem' ? ' · ENEM' : ' · Convencional' }}</span
                         >
                         <span class="proposta__tema">{{ proposta.tema }}</span>
 

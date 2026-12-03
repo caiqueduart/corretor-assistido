@@ -12,7 +12,6 @@ import { Icone } from '../../../shared/icone/icone';
 import { AvisosService } from '../../../core/ui/avisos.service';
 import { DICA_MATRICULA, normalizarMatricula, validarMatricula } from '../../../core/alunos/matricula';
 import { contarLinhas, descreverLinhas } from '../../../core/redacoes/redacao.model';
-import { ChamadaService } from '../../../core/alunos/chamada.service';
 
 const EXTENSOES_ACEITAS = ['pdf', 'txt', 'docx'];
 
@@ -29,7 +28,6 @@ export class ImportarPage implements OnInit {
     private readonly avisos = inject(AvisosService);
     private readonly alunos = inject(AlunosService);
     private readonly propostas = inject(PropostasService);
-    protected readonly chamada = inject(ChamadaService);
 
     /** Query params (?proposta=&aluno=) vindos da página da proposta. */
     readonly proposta = input<string>();
@@ -46,9 +44,6 @@ export class ImportarPage implements OnInit {
         aluno: ['', [Validators.required, validarMatricula]],
         /** Proposta de redação; vazio = redação avulsa. */
         propostaId: [''],
-        /** Nome real do aluno novo: fica só neste computador (lista de chamada local). */
-        nomeLocal: ['', Validators.maxLength(80)],
-        turma: ['', Validators.required],
         titulo: [''],
         perfil: [GRUPO_NAO_INFORMADO],
         textoColado: [''],
@@ -73,9 +68,6 @@ export class ImportarPage implements OnInit {
 
     protected readonly escolhida = computed(() => this.propostas.proposta(this.valores().propostaId));
 
-    /** Com proposta de mais de uma turma, a turma vira uma lista; com uma só, vem preenchida. */
-    protected readonly turmasDaProposta = computed(() => this.escolhida()?.turmas ?? []);
-
     async ngOnInit(): Promise<void> {
         await this.propostas.carregar();
         const proposta = this.propostas.proposta(this.proposta());
@@ -89,49 +81,33 @@ export class ImportarPage implements OnInit {
         if (aluno && this.alunos.aluno(aluno)) {
             this.modo.set('existente');
             this.escolherExistente(aluno);
-
-            if (proposta && !proposta.encerrada && proposta.turmas.length === 1) {
-                this.formulario.patchValue({ turma: proposta.turmas[0] });
-            }
         }
     }
 
     protected escolherProposta(id: string): void {
         const proposta = this.propostas.proposta(id);
         this.formulario.patchValue({ propostaId: proposta?.id ?? '' });
-
-        if (proposta?.turmas.length === 1) {
-            this.formulario.patchValue({ turma: proposta.turmas[0] });
-        } else if (proposta && !proposta.turmas.includes(this.formulario.controls.turma.value)) {
-            this.formulario.patchValue({ turma: '' });
-        }
     }
 
     /** Aluno novo (código digitado) ou já acompanhado (escolhido na lista). */
     protected readonly modo = signal<'novo' | 'existente'>('novo');
 
-    protected readonly existentes = computed(() =>
-        this.alunos
-            .alunos()
-            .map((aluno) => ({ ...aluno, rotulo: this.chamada.rotulo(aluno.codigo) }))
-            .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')),
-    );
+    protected readonly existentes = this.alunos.alunos;
 
     protected mudarModo(modo: 'novo' | 'existente'): void {
         this.modo.set(modo);
         this.formulario.controls.aluno.reset('');
-        this.formulario.controls.nomeLocal.reset('');
     }
 
     protected readonly dicaMatricula = DICA_MATRICULA;
 
-    /** Ao escolher um aluno já acompanhado, repete a turma e o perfil dele. */
+    /** Ao escolher um aluno já acompanhado, repete o perfil dele. */
     protected escolherExistente(codigo: string): void {
         const aluno = this.alunos.aluno(codigo);
         this.formulario.patchValue({ aluno: codigo });
 
         if (aluno) {
-            this.formulario.patchValue({ turma: aluno.turma, perfil: aluno.perfil });
+            this.formulario.patchValue({ perfil: aluno.perfil });
         }
     }
 
@@ -166,7 +142,7 @@ export class ImportarPage implements OnInit {
             return;
         }
 
-        const { propostaId, nomeLocal, ...valores } = this.formulario.getRawValue();
+        const { propostaId, ...valores } = this.formulario.getRawValue();
         this.enviando.set(true);
         this.erroEnvio.set(null);
 
@@ -178,10 +154,6 @@ export class ImportarPage implements OnInit {
                 propostaId: propostaId || null,
                 arquivo: this.arquivo(),
             });
-
-            if (this.modo() === 'novo' && nomeLocal.trim()) {
-                this.chamada.definir(redacao.aluno, nomeLocal);
-            }
 
             this.avisos.mostrar('Redação importada', { texto: 'Agora peça a correção da IA.' });
             await this.router.navigate(['/redacoes', redacao.id]);

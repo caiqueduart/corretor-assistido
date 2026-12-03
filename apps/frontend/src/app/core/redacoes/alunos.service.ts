@@ -6,7 +6,6 @@ import { RedacoesService } from './redacoes.service';
 
 export interface Aluno {
     readonly codigo: string;
-    readonly turma: string;
     readonly perfil: PerfilSociolinguistico;
     /** Versões em ordem, da primeira à mais recente. */
     readonly versoes: readonly Redacao[];
@@ -41,7 +40,7 @@ export class AlunosService {
                         ? Math.round((100 * (desviosPor100Palavras(ultima) - base)) / base)
                         : null;
 
-                return { codigo, turma: versoes[0].turma, perfil: versoes[0].perfil, versoes, variacao };
+                return { codigo, perfil: versoes[0].perfil, versoes, variacao };
             })
             .sort((a, b) => a.codigo.localeCompare(b.codigo));
     });

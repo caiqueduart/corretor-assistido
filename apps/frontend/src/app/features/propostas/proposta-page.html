@@ -24,7 +24,6 @@
                 }
             </p>
             <h1 class="detalhe__titulo">{{ atual.tema }}</h1>
-            <p class="detalhe__turmas">{{ atual.turmas.join(' · ') }}</p>
         </div>
 
         <div class="detalhe__acoes">
@@ -75,108 +74,67 @@
         </div>
     </dl>
 
-    <div class="detalhe__grade">
-        <section class="cartao" aria-labelledby="titulo-redacoes">
-            <h2 class="cartao__titulo" id="titulo-redacoes">Redações</h2>
+    <section class="cartao" aria-labelledby="titulo-redacoes">
+        <h2 class="cartao__titulo" id="titulo-redacoes">Redações</h2>
 
-            @if (itens().length) {
-                <ul class="lista" role="list">
-                    @for (item of itens(); track item.redacao.id) {
-                        @let redacao = item.redacao;
+        @if (itens().length) {
+            <ul class="lista" role="list">
+                @for (item of itens(); track item.redacao.id) {
+                    @let redacao = item.redacao;
 
-                        <li class="lista__item">
-                            <span class="lista__textos">
-                                <a class="lista__titulo" [routerLink]="['/redacoes', redacao.id]">{{
-                                    chamada.rotulo(redacao.aluno)
-                                }}</a>
-                                <span class="lista__detalhe">
-                                    {{ redacao.turma }} · {{ rotuloStatus[redacao.status] }}
-                                    @if (redacao.origem === 'aluno') {
-                                        · enviada pelo aluno
-                                    }
-                                    @if (redacao.status === 'em-revisao') {
-                                        · {{ item.feitas }} de {{ item.total }} decididos
-                                    }
-                                </span>
-                            </span>
-                            <a
-                                class="botao botao--pequeno"
-                                [class.botao--primario]="redacao.status === 'em-revisao'"
-                                [routerLink]="['/redacoes', redacao.id]"
-                            >
-                                @switch (redacao.status) {
-                                    @case ('em-revisao') {
-                                        {{ item.feitas ? 'Continuar' : 'Revisar' }}
-                                    }
-                                    @case ('devolvida') {
-                                        Ver devolutiva
-                                    }
-                                    @default {
-                                        Abrir
-                                    }
+                    <li class="lista__item">
+                        <span class="lista__textos">
+                            <a class="lista__titulo" [routerLink]="['/redacoes', redacao.id]">{{ redacao.aluno }}</a>
+                            <span class="lista__detalhe">
+                                {{ rotuloStatus[redacao.status] }}
+                                @if (redacao.status === 'em-revisao') {
+                                    · {{ item.feitas }} de {{ item.total }} decididos
                                 }
-                                <span class="visualmente-oculto">{{ redacao.aluno }}</span>
-                            </a>
-                        </li>
-                    }
-                </ul>
-            } @else {
-                <app-estado-vazio
-                    icone="importar"
-                    titulo="Nenhuma redação nesta proposta"
-                    [texto]="
-                        atual.encerrada
-                            ? 'A proposta foi encerrada sem redações.'
-                            : 'Importe as redações dos alunos para começar a correção.'
-                    "
-                >
-                    @if (!atual.encerrada) {
-                        <a
-                            class="botao botao--primario botao--pequeno"
-                            routerLink="/redacoes/nova"
-                            [queryParams]="{ proposta: atual.id }"
-                        >
-                            Importar redação
-                        </a>
-                    }
-                </app-estado-vazio>
-            }
-        </section>
-
-        <section class="cartao" aria-labelledby="titulo-faltam">
-            <header>
-                <h2 class="cartao__titulo" id="titulo-faltam">Ainda sem redação</h2>
-                <p class="cartao__descricao">Alunos já acompanhados nestas turmas que não entregaram.</p>
-            </header>
-
-            @if (semEntrega().length) {
-                <ul class="lista" role="list">
-                    @for (aluno of semEntrega(); track aluno.codigo) {
-                        <li class="lista__item">
-                            <span class="lista__textos">
-                                <span class="lista__titulo">{{ aluno.rotulo }}</span>
-                                <span class="lista__detalhe">
-                                    {{ aluno.turma }}{{ aluno.temCodigo ? ' · tem código de acesso' : '' }}
-                                </span>
                             </span>
-                            @if (!atual.encerrada) {
-                                <a
-                                    class="botao botao--discreto botao--pequeno"
-                                    routerLink="/redacoes/nova"
-                                    [queryParams]="{ proposta: atual.id, aluno: aluno.codigo }"
-                                >
-                                    Importar
-                                    <span class="visualmente-oculto">a redação de {{ aluno.rotulo }}</span>
-                                </a>
+                        </span>
+                        <a
+                            class="botao botao--pequeno"
+                            [class.botao--primario]="redacao.status === 'em-revisao'"
+                            [routerLink]="['/redacoes', redacao.id]"
+                        >
+                            @switch (redacao.status) {
+                                @case ('em-revisao') {
+                                    {{ item.feitas ? 'Continuar' : 'Revisar' }}
+                                }
+                                @case ('devolvida') {
+                                    Ver devolutiva
+                                }
+                                @default {
+                                    Abrir
+                                }
                             }
-                        </li>
-                    }
-                </ul>
-            } @else {
-                <p class="lista__detalhe">Ninguém faltando entre os alunos já acompanhados.</p>
-            }
-        </section>
-    </div>
+                            <span class="visualmente-oculto">{{ redacao.aluno }}</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        } @else {
+            <app-estado-vazio
+                icone="importar"
+                titulo="Nenhuma redação nesta proposta"
+                [texto]="
+                    atual.encerrada
+                        ? 'A proposta foi encerrada sem redações.'
+                        : 'Importe as redações dos alunos para começar a correção.'
+                "
+            >
+                @if (!atual.encerrada) {
+                    <a
+                        class="botao botao--primario botao--pequeno"
+                        routerLink="/redacoes/nova"
+                        [queryParams]="{ proposta: atual.id }"
+                    >
+                        Importar redação
+                    </a>
+                }
+            </app-estado-vazio>
+        }
+    </section>
 
     <dialog #dialogo class="dialogo dialogo--largo" aria-labelledby="titulo-proposta" (close)="editando.set(false)">
         @if (editando()) {

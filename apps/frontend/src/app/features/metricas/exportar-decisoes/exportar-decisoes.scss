@@ -55,15 +55,6 @@
         flex-wrap: wrap;
         align-items: flex-end;
         gap: 0.5rem;
-
-        .campo {
-            flex: 1 1 10rem;
-        }
-    }
-
-    &__opcional {
-        color: var(--texto-2);
-        font-weight: var(--weight-regular);
     }
 
     &__situacao {

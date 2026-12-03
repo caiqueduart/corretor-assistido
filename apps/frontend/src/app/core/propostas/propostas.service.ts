@@ -10,7 +10,6 @@ export interface Proposta {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    readonly turmas: readonly string[];
     /** AAAA-MM-DD; informativo, não bloqueia importações. */
     readonly prazo: string | null;
     readonly encerrada: boolean;
@@ -24,7 +23,6 @@ export interface DadosProposta {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    readonly turmas: readonly string[];
     readonly prazo: string | null;
     readonly modalidade?: Modalidade;
 }
@@ -34,7 +32,6 @@ interface PropostaApi {
     readonly tema: string;
     readonly genero: string;
     readonly enunciado: string;
-    readonly turmas: string[];
     readonly prazo: string | null;
     readonly encerrada: boolean;
     readonly modalidade?: Modalidade;
@@ -58,7 +55,6 @@ function deApi(p: PropostaApi): Proposta {
         tema: p.tema,
         genero: p.genero,
         enunciado: p.enunciado,
-        turmas: p.turmas,
         prazo: p.prazo,
         encerrada: p.encerrada,
         modalidade: p.modalidade ?? 'convencional',

@@ -11,7 +11,6 @@ const PROPOSTA_API = {
     tema: 'A vida no campo',
     genero: 'Narrativo',
     enunciado: '',
-    turmas: ['8º A'],
     prazo: '2026-12-10',
     encerrada: false,
     criado_por: 'u1',

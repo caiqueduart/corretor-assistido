@@ -67,13 +67,11 @@ type Usuario struct {
 type Texto struct {
 	ID                  string        `json:"id"`
 	AlunoCodigo         string        `json:"aluno_codigo"`
-	Turma               string        `json:"turma"`
 	Grupo               string        `json:"grupo"`
 	Titulo              string        `json:"titulo"`
 	Versao              int           `json:"versao"`
 	OrigemID            *string       `json:"origem_id"`
 	PropostaID          *string       `json:"proposta_id"`
-	Origem              string        `json:"origem"` // "professor" (importação) ou "aluno" (código de acesso)
 	Conteudo            string        `json:"conteudo"`
 	Status              Status        `json:"status"`
 	Consentimento       bool          `json:"consentimento"`
@@ -199,7 +197,6 @@ type Proposta struct {
 	Tema         string           `json:"tema"`
 	Genero       string           `json:"genero"`
 	Enunciado    string           `json:"enunciado"`
-	Turmas       []string         `json:"turmas"`
 	Prazo        *string          `json:"prazo"` // AAAA-MM-DD, informativo
 	Encerrada    bool             `json:"encerrada"`
 	Modalidade   string           `json:"modalidade"` // enem ou convencional
@@ -215,21 +212,4 @@ type ContagemProposta struct {
 	AguardandoIA int `json:"aguardando_ia"` // pendente ou corrigindo
 	Revisao      int `json:"revisao"`
 	Concluidos   int `json:"concluidos"`
-}
-
-// Origens possíveis de uma redação.
-const (
-	OrigemProfessor = "professor"
-	OrigemAluno     = "aluno"
-)
-
-// CodigoAcesso dá ao aluno acesso sem conta: enviar redações e ver devolutivas.
-// O código em si nunca é guardado nem devolvido depois de gerado.
-type CodigoAcesso struct {
-	ID          string     `json:"id"`
-	AlunoCodigo string     `json:"aluno_codigo"`
-	Turma       string     `json:"turma"`
-	Grupo       string     `json:"grupo"`
-	CriadoEm    time.Time  `json:"criado_em"`
-	UltimoUso   *time.Time `json:"ultimo_uso"`
 }

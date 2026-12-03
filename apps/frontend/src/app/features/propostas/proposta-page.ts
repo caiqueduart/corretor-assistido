@@ -14,7 +14,6 @@ import { Router, RouterLink } from '@angular/router';
 import { progressoDe, progressoPorProposta } from '../../core/propostas/progresso';
 import { Proposta, PropostasService, descreverPrazo, formatarPrazo } from '../../core/propostas/propostas.service';
 import { contarDecisoes } from '../../core/redacoes/analise';
-import { AlunosService } from '../../core/redacoes/alunos.service';
 import { StatusRedacao } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { AvisosService } from '../../core/ui/avisos.service';
@@ -24,8 +23,6 @@ import { EstadoVazio } from '../../shared/estado-vazio/estado-vazio';
 import { Icone } from '../../shared/icone/icone';
 import { PropostaFormulario } from './proposta-formulario';
 import { tomPrazo } from './propostas-page';
-import { ChamadaService } from '../../core/alunos/chamada.service';
-import { CodigosService } from '../../core/alunos/codigos.service';
 
 const ROTULO_STATUS: Readonly<Record<StatusRedacao, string>> = {
     'aguardando-ia': 'Aguardando IA',
@@ -44,9 +41,6 @@ const ROTULO_STATUS: Readonly<Record<StatusRedacao, string>> = {
 export class PropostaPage {
     protected readonly propostas = inject(PropostasService);
     protected readonly redacoes = inject(RedacoesService);
-    private readonly alunos = inject(AlunosService);
-    private readonly codigos = inject(CodigosService);
-    protected readonly chamada = inject(ChamadaService);
     private readonly avisos = inject(AvisosService);
     private readonly confirmacao = inject(ConfirmacaoService);
     private readonly router = inject(Router);
@@ -79,43 +73,7 @@ export class PropostaPage {
             }),
     );
 
-    /** Alunos já acompanhados nas turmas da proposta que ainda não têm redação nela. */
-    protected readonly semEntrega = computed(() => {
-        const proposta = this.proposta();
-
-        if (!proposta) {
-            return [];
-        }
-
-        const entregaram = new Set(this.itens().map((item) => item.redacao.aluno));
-        const comCodigo = new Set(this.codigos.ativos().map((c) => c.aluno));
-        const turmaDe = new Map<string, string>();
-
-        // Alunos já acompanhados (por redações) e os que só têm código de acesso.
-        for (const aluno of this.alunos.alunos()) {
-            turmaDe.set(aluno.codigo, aluno.turma);
-        }
-        for (const c of this.codigos.ativos()) {
-            turmaDe.set(c.aluno, c.turma);
-        }
-
-        return [...turmaDe]
-            .filter(([codigo, turma]) => proposta.turmas.includes(turma) && !entregaram.has(codigo))
-            .map(([codigo, turma]) => ({
-                codigo,
-                turma,
-                temCodigo: comCodigo.has(codigo),
-                rotulo: this.chamada.rotulo(codigo),
-            }))
-            .sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
-    });
-
     constructor() {
-        // Mostra quem já tem código de acesso entre os que ainda não entregaram.
-        if (!this.codigos.carregado()) {
-            void this.codigos.carregar().catch(() => undefined);
-        }
-
         effect(() => {
             const dialogo = this.dialogo()?.nativeElement;
 

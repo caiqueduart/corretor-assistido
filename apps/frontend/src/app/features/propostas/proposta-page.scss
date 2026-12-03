@@ -30,10 +30,6 @@
         letter-spacing: -0.015em;
     }
 
-    &__turmas {
-        color: var(--text-muted);
-    }
-
     &__acoes {
         display: flex;
         flex-wrap: wrap;
@@ -64,16 +60,6 @@
             margin: 0;
             font-size: var(--text-2xl);
             font-weight: var(--weight-semibold);
-        }
-    }
-
-    &__grade {
-        display: grid;
-        gap: var(--space-4);
-
-        @media (width >= 1100px) {
-            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-            align-items: start;
         }
     }
 }

@@ -13,16 +13,12 @@ import (
 	"corretor-textual/internal/store"
 )
 
-const (
-	maxTurmasProposta = 10
-	maxEnunciado      = 4000
-)
+const maxEnunciado = 4000
 
 type entradaProposta struct {
-	Tema      *string   `json:"tema"`
-	Genero    *string   `json:"genero"`
-	Enunciado *string   `json:"enunciado"`
-	Turmas    *[]string `json:"turmas"`
+	Tema      *string `json:"tema"`
+	Genero    *string `json:"genero"`
+	Enunciado *string `json:"enunciado"`
 	// Prazo: "AAAA-MM-DD", "" ou null para remover. Ausente = não muda.
 	Prazo     json.RawMessage `json:"prazo"`
 	Encerrada *bool           `json:"encerrada"`
@@ -51,23 +47,6 @@ func validarProposta(in *entradaProposta) *erroValidacao {
 			return invalido("enunciado_longo", "O enunciado aceita até 4000 caracteres.")
 		}
 		in.Enunciado = &e
-	}
-	if in.Turmas != nil {
-		var turmas []string
-		for _, t := range *in.Turmas {
-			t = strings.TrimSpace(t)
-			if t == "" || slices.Contains(turmas, t) {
-				continue
-			}
-			if len([]rune(t)) > 30 {
-				return invalido("turma_invalida", "Cada turma aceita até 30 caracteres.")
-			}
-			turmas = append(turmas, t)
-		}
-		if len(turmas) == 0 || len(turmas) > maxTurmasProposta {
-			return invalido("turmas_invalidas", "Informe de 1 a 10 turmas.")
-		}
-		in.Turmas = &turmas
 	}
 	return nil
 }
@@ -127,8 +106,8 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 	if !lerJSON(w, r, &in) {
 		return
 	}
-	if in.Tema == nil || in.Genero == nil || in.Turmas == nil {
-		falha(w, http.StatusUnprocessableEntity, "campos_obrigatorios", "Informe o tema, o gênero textual e ao menos uma turma.")
+	if in.Tema == nil || in.Genero == nil {
+		falha(w, http.StatusUnprocessableEntity, "campos_obrigatorios", "Informe o tema e o gênero textual.")
 		return
 	}
 	if e := validarProposta(&in); e != nil {
@@ -140,7 +119,7 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 		falha(w, http.StatusUnprocessableEntity, e.Codigo, e.Mensagem)
 		return
 	}
-	p := dominio.Proposta{Tema: *in.Tema, Genero: *in.Genero, Turmas: *in.Turmas, Prazo: prazo, CriadoPor: &u.ID}
+	p := dominio.Proposta{Tema: *in.Tema, Genero: *in.Genero, Prazo: prazo, CriadoPor: &u.ID}
 	if in.Enunciado != nil {
 		p.Enunciado = *in.Enunciado
 	}
@@ -157,7 +136,7 @@ func (s *Servidor) criarProposta(w http.ResponseWriter, r *http.Request, u domin
 		s.falhaInterna(w, r, err)
 		return
 	}
-	s.auditar(r, &u, "criar_proposta", "proposta", p.ID, "turmas="+strconv.Itoa(len(p.Turmas)))
+	s.auditar(r, &u, "criar_proposta", "proposta", p.ID, "modalidade="+p.Modalidade)
 	escrever(w, http.StatusCreated, p)
 }
 
@@ -176,9 +155,6 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		return
 	}
 	alt := store.AlteracaoProposta{Tema: in.Tema, Genero: in.Genero, Enunciado: in.Enunciado, Encerrada: in.Encerrada, Modalidade: in.Modalidade}
-	if in.Turmas != nil {
-		alt.Turmas = *in.Turmas
-	}
 	if mudarPrazo {
 		alt.Prazo, alt.LimparPrazo = prazo, prazo == nil
 	}
@@ -189,7 +165,7 @@ func (s *Servidor) alterarProposta(w http.ResponseWriter, r *http.Request, u dom
 		return
 	}
 	var mudou []string
-	for campo, presente := range map[string]bool{"tema": in.Tema != nil, "genero": in.Genero != nil, "enunciado": in.Enunciado != nil, "turmas": in.Turmas != nil, "prazo": mudarPrazo} {
+	for campo, presente := range map[string]bool{"tema": in.Tema != nil, "genero": in.Genero != nil, "enunciado": in.Enunciado != nil, "prazo": mudarPrazo} {
 		if presente {
 			mudou = append(mudou, campo)
 		}

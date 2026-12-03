@@ -40,11 +40,10 @@ describe('AuditoriaService', () => {
 });
 
 describe('descrição dos registros', () => {
-    it('ações da Área do aluno aparecem como feitas pelo aluno', () => {
-        expect(autorDe({ usuarioId: null, acao: 'entrega_aluno' }, new Map())).toBe('Aluno');
-        expect(autorDe({ usuarioId: null, acao: 'login' }, new Map())).toBe('Sistema');
-        expect(autorDe({ usuarioId: 'u1', acao: 'login' }, new Map([['u1', 'Ana']]))).toBe('Ana');
-        expect(rotuloAcao('gerar_codigos')).toBe('Gerou códigos de acesso');
+    it('mostra o nome do autor ou "Sistema"', () => {
+        expect(autorDe({ usuarioId: null }, new Map())).toBe('Sistema');
+        expect(autorDe({ usuarioId: 'u1' }, new Map([['u1', 'Ana']]))).toBe('Ana');
+        expect(autorDe({ usuarioId: 'u9' }, new Map())).toBe('Usuário removido');
     });
 
     it('traduz as ações conhecidas e mantém as desconhecidas legíveis', () => {
@@ -55,7 +54,6 @@ describe('descrição dos registros', () => {
     it.each([
         ['criar_texto', 'versao=2 origem=docx', 'versão 2 · arquivo DOCX'],
         ['criar_texto', 'versao=1 origem=colado', 'versão 1 · texto colado'],
-        ['carregar_exemplos', '8', '8 textos'],
         ['decidir_todos', 'decisao=recusada apontamentos=1', 'Recusou 1 apontamento'],
         [
             'corrigir',
@@ -85,8 +83,8 @@ describe('descrição dos registros', () => {
 
         expect(descreverAlvo({ ...base, acao: 'alterar_usuario', entidadeId: 'u2' }, nomes)).toBe('Bruno');
         expect(descreverAlvo({ ...base, acao: 'login', entidadeId: 'u1' }, nomes)).toBe('');
-        expect(descreverAlvo({ ...base, acao: 'carregar_exemplos', entidade: 'texto', entidadeId: '' }, nomes)).toBe(
-            'textos de exemplo',
-        );
+        expect(
+            descreverAlvo({ ...base, acao: 'excluir_texto', entidade: 'texto', entidadeId: 't-123456789' }, nomes),
+        ).toBe('texto t-123456');
     });
 });

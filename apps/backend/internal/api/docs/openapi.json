@@ -15,8 +15,6 @@
     { "name": "Textos", "description": "Criação, importação e consulta das produções textuais." },
     { "name": "Correção e revisão", "description": "Correção pela IA, decisões do professor e envio da devolutiva." },
     { "name": "Propostas", "description": "Propostas de redação: tema e orientações que agrupam as redações de uma atividade." },
-    { "name": "Códigos de acesso", "description": "O professor gera um código por aluno para o envio sem conta." },
-    { "name": "Aluno", "description": "Rotas públicas do aluno, autenticadas só pelo código de acesso (sem login). Limite de 10 códigos errados por IP a cada 15 minutos." },
     { "name": "Métricas" }
   ],
   "security": [{ "bearer": [] }],
@@ -290,7 +288,6 @@
         "parameters": [
           { "name": "completo", "in": "query", "schema": { "type": "boolean", "default": false }, "description": "Inclui os apontamentos de cada texto." },
           { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/Status" } },
-          { "name": "turma", "in": "query", "schema": { "type": "string" } },
           { "name": "grupo", "in": "query", "schema": { "type": "string" }, "description": "Perfil sociolinguístico." },
           { "name": "aluno", "in": "query", "schema": { "type": "string" }, "description": "Código do estudante." },
           { "name": "proposta", "in": "query", "schema": { "type": "string" }, "description": "ID da proposta de redação." }
@@ -315,7 +312,7 @@
       "post": {
         "tags": ["Textos"],
         "summary": "Criar texto colado",
-        "description": "Só `professor`. Com `origem_id`, cria a reescrita (2ª versão) e herda estudante, perfil, turma e título da 1ª versão.",
+        "description": "Só `professor`. Com `origem_id`, cria a reescrita (2ª versão) e herda estudante, perfil e título da 1ª versão.",
         "operationId": "criarTexto",
         "requestBody": {
           "required": true,
@@ -346,7 +343,6 @@
                 "properties": {
                   "arquivos": { "type": "array", "maxItems": 20, "items": { "type": "string", "format": "binary" } },
                   "aluno_codigo": { "type": "string", "maxLength": 40 },
-                  "turma": { "type": "string", "maxLength": 30 },
                   "grupo": { "type": "string" },
                   "titulo": { "type": "string", "maxLength": 120 },
                   "origem_id": { "type": "string" },
@@ -662,14 +658,14 @@
       "post": {
         "tags": ["Propostas"],
         "summary": "Criar proposta",
-        "description": "Só `professor`. Tema, gênero e turmas são obrigatórios.",
+        "description": "Só `professor`. Tema e gênero são obrigatórios.",
         "operationId": "criarProposta",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EntradaProposta" } } } },
         "responses": {
           "201": { "description": "Proposta criada (aberta).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Proposta" } } } },
           "401": { "$ref": "#/components/responses/NaoAutenticado" },
           "403": { "$ref": "#/components/responses/SemPermissao" },
-          "422": { "description": "`campos_obrigatorios`, `tema_invalido`, `genero_invalido`, `turmas_invalidas`, `prazo_invalido` ou `enunciado_longo`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
+          "422": { "description": "`campos_obrigatorios`, `tema_invalido`, `genero_invalido`, `prazo_invalido` ou `enunciado_longo`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
         }
       }
     },
@@ -714,159 +710,13 @@
         }
       }
     },
-    "/api/codigos": {
-      "get": {
-        "tags": ["Códigos de acesso"],
-        "summary": "Listar códigos ativos",
-        "description": "Perfis `admin` e `professor`. Não devolve os códigos (só ficam guardados como hash).",
-        "operationId": "listarCodigos",
-        "parameters": [{ "name": "turma", "in": "query", "schema": { "type": "string" } }],
-        "responses": {
-          "200": {
-            "description": "Alunos com código ativo.",
-            "content": { "application/json": { "schema": { "type": "object", "required": ["codigos"], "properties": { "codigos": { "type": "array", "items": { "$ref": "#/components/schemas/CodigoAcesso" } } } } } }
-          },
-          "401": { "$ref": "#/components/responses/NaoAutenticado" },
-          "403": { "$ref": "#/components/responses/SemPermissao" }
-        }
-      },
-      "post": {
-        "tags": ["Códigos de acesso"],
-        "summary": "Gerar códigos",
-        "description": "Perfis `admin` e `professor`. Cria ou recria o código de cada aluno (revoga o anterior). Os códigos só aparecem nesta resposta. Exige o consentimento das famílias.",
-        "operationId": "gerarCodigos",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["alunos", "consentimento"],
-                "properties": {
-                  "alunos": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 60,
-                    "items": {
-                      "type": "object",
-                      "required": ["aluno_codigo", "turma"],
-                      "properties": {
-                        "aluno_codigo": { "type": "string", "maxLength": 40 },
-                        "turma": { "type": "string", "maxLength": 30 },
-                        "grupo": { "type": "string", "description": "Perfil sociolinguístico. Padrão: \"Não informado\"." }
-                      }
-                    }
-                  },
-                  "consentimento": { "type": "boolean" }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Códigos gerados (mostre ao professor uma única vez).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["codigos"],
-                  "properties": {
-                    "codigos": {
-                      "type": "array",
-                      "items": { "type": "object", "required": ["aluno_codigo", "turma", "codigo"], "properties": { "aluno_codigo": { "type": "string" }, "turma": { "type": "string" }, "codigo": { "type": "string", "example": "K7PM-3QXA" } } }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": { "$ref": "#/components/responses/NaoAutenticado" },
-          "403": { "$ref": "#/components/responses/SemPermissao" },
-          "422": { "description": "Dados inválidos (consentimento, alunos, proposta ou conteúdo).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
-        }
-      }
-    },
-    "/api/codigos/{aluno}": {
-      "parameters": [{ "name": "aluno", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Apelido (identificador) do aluno." }],
-      "delete": {
-        "tags": ["Códigos de acesso"],
-        "summary": "Revogar código",
-        "description": "Perfis `admin` e `professor`.",
-        "operationId": "revogarCodigo",
-        "responses": {
-          "204": { "description": "Revogado." },
-          "401": { "$ref": "#/components/responses/NaoAutenticado" },
-          "403": { "$ref": "#/components/responses/SemPermissao" },
-          "404": { "$ref": "#/components/responses/NaoEncontrado" }
-        }
-      }
-    },
-    "/api/aluno/acesso": {
-      "post": {
-        "tags": ["Aluno"],
-        "summary": "Entrar com o código",
-        "description": "Público. Devolve a matrícula, as propostas abertas da turma (com a entrega do aluno, se houver) e as devolutivas já enviadas pelo professor.",
-        "operationId": "acessoAluno",
-        "security": [],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["codigo"], "properties": { "codigo": { "type": "string" } } } } } },
-        "responses": {
-          "200": { "description": "Painel do aluno.", "content": { "application/json": { "schema": { "type": "object" } } } },
-          "401": { "description": "`codigo_invalido`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "429": { "description": "`muitas_tentativas`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
-        }
-      }
-    },
-    "/api/aluno/entregas": {
-      "post": {
-        "tags": ["Aluno"],
-        "summary": "Enviar redação",
-        "description": "Público. Texto colado (JSON `{codigo, proposta_id, conteudo}`) ou arquivo (`multipart/form-data` com `codigo`, `proposta_id` e `arquivo`). Uma entrega por proposta; reenviar troca o texto enquanto a correção não começou.",
-        "operationId": "entregaDoAluno",
-        "security": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "type": "object", "required": ["codigo", "proposta_id", "conteudo"], "properties": { "codigo": { "type": "string" }, "proposta_id": { "type": "string" }, "conteudo": { "type": "string" } } } },
-            "multipart/form-data": { "schema": { "type": "object", "required": ["codigo", "proposta_id", "arquivo"], "properties": { "codigo": { "type": "string" }, "proposta_id": { "type": "string" }, "arquivo": { "type": "string", "format": "binary" } } } }
-          }
-        },
-        "responses": {
-          "200": { "description": "Reenvio: o texto foi trocado.", "content": { "application/json": { "schema": { "type": "object" } } } },
-          "201": { "description": "Entrega criada; vai para a fila do professor.", "content": { "application/json": { "schema": { "type": "object" } } } },
-          "401": { "description": "`codigo_invalido`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "409": { "description": "A correção já começou ou a devolutiva ainda não foi enviada.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "422": { "description": "Dados inválidos (consentimento, alunos, proposta ou conteúdo).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "429": { "description": "`muitas_tentativas`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
-        }
-      }
-    },
-    "/api/aluno/devolutiva": {
-      "post": {
-        "tags": ["Aluno"],
-        "summary": "Ver devolutiva",
-        "description": "Público. Só depois que o professor revisa e envia, e só do próprio aluno.",
-        "operationId": "devolutivaDoAluno",
-        "security": [],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["codigo", "texto_id"], "properties": { "codigo": { "type": "string" }, "texto_id": { "type": "string" } } } } } },
-        "responses": {
-          "200": { "description": "Devolutiva.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Devolutiva" } } } },
-          "401": { "description": "`codigo_invalido`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "404": { "$ref": "#/components/responses/NaoEncontrado" },
-          "409": { "description": "A correção já começou ou a devolutiva ainda não foi enviada.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } },
-          "429": { "description": "`muitas_tentativas`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Erro" } } } }
-        }
-      }
-    },
     "/api/metricas/decisoes.csv": {
       "get": {
         "tags": ["Métricas"],
         "summary": "Exportar decisões (CSV)",
-        "description": "Todos os perfis. Uma linha por apontamento decidido, sem o conteúdo dos textos nem o código do estudante. Colunas: `texto_id, versao, turma, grupo, motor, criterio, variacao, decisao, decidido_em, proposta_id`.",
+        "description": "Todos os perfis. Uma linha por apontamento decidido, sem o conteúdo dos textos nem o código do estudante. Colunas: `texto_id, versao, grupo, motor, criterio, variacao, decisao, decidido_em, proposta_id`.",
         "operationId": "decisoesCSV",
         "parameters": [
-          { "name": "turma", "in": "query", "schema": { "type": "string" } },
           { "name": "proposta", "in": "query", "schema": { "type": "string" }, "description": "ID da proposta de redação." }
         ],
         "responses": {
@@ -875,7 +725,7 @@
             "content": {
               "text/csv": {
                 "schema": { "type": "string" },
-                "example": "texto_id,versao,turma,grupo,motor,criterio,variacao,decisao,decidido_em\n"
+                "example": "texto_id,versao,grupo,motor,criterio,variacao,decisao,decidido_em,proposta_id\n"
               }
             }
           },
@@ -993,15 +843,14 @@
         "required": ["conteudo", "consentimento"],
         "properties": {
           "aluno_codigo": { "type": "string", "maxLength": 40, "description": "Código do estudante, nunca o nome. Obrigatório na 1ª versão." },
-          "turma": { "type": "string", "maxLength": 30 },
           "grupo": { "type": "string", "description": "Perfil sociolinguístico da configuração. Padrão: \"Não informado\"." },
           "titulo": { "type": "string", "maxLength": 120 },
           "conteudo": { "type": "string", "maxLength": 20000 },
           "origem_id": { "type": "string", "description": "ID da 1ª versão, para cadastrar a reescrita." },
-          "proposta_id": { "type": "string", "description": "Proposta de redação (opcional). Sem título, usa o tema; com uma turma só, usa essa turma. A turma precisa ser da proposta, e a proposta precisa estar aberta." },
+          "proposta_id": { "type": "string", "description": "Proposta de redação (opcional). Sem título, usa o tema. A proposta precisa estar aberta." },
           "consentimento": { "type": "boolean", "description": "Consentimento informado da família. Precisa ser `true`." }
         },
-        "example": { "aluno_codigo": "8A-07", "turma": "8º A", "grupo": "Rural", "titulo": "Minhas férias", "conteudo": "Eu ja fui pra roça nas ferias.", "consentimento": true }
+        "example": { "aluno_codigo": "8A-07", "grupo": "Rural", "titulo": "Minhas férias", "conteudo": "Eu ja fui pra roça nas ferias.", "consentimento": true }
       },
       "Apontamento": {
         "type": "object",
@@ -1042,17 +891,15 @@
       },
       "Texto": {
         "type": "object",
-        "required": ["id", "aluno_codigo", "turma", "grupo", "titulo", "versao", "origem_id", "proposta_id", "origem", "conteudo", "status", "consentimento", "motor", "criterios_usados", "comentario_ia", "comentario_professor", "descartados", "erro_correcao", "criado_por", "criado_em", "atualizado_em", "avaliado_em", "enviado_em", "enviado_por", "palavras", "total_apontamentos", "pendentes", "notas_pendentes", "linhas", "modalidade"],
+        "required": ["id", "aluno_codigo", "grupo", "titulo", "versao", "origem_id", "proposta_id", "conteudo", "status", "consentimento", "motor", "criterios_usados", "comentario_ia", "comentario_professor", "descartados", "erro_correcao", "criado_por", "criado_em", "atualizado_em", "avaliado_em", "enviado_em", "enviado_por", "palavras", "total_apontamentos", "pendentes", "notas_pendentes", "linhas", "modalidade"],
         "properties": {
           "id": { "type": "string" },
           "aluno_codigo": { "type": "string" },
-          "turma": { "type": "string" },
           "grupo": { "type": "string" },
           "titulo": { "type": "string" },
           "versao": { "type": "integer", "enum": [1, 2] },
           "origem_id": { "type": "string", "nullable": true, "description": "Na reescrita, ID da 1ª versão." },
           "proposta_id": { "type": "string", "nullable": true, "description": "Proposta de redação; null nas redações avulsas." },
-          "origem": { "type": "string", "enum": ["professor", "aluno"], "description": "Quem enviou: o professor (importação) ou o aluno (código de acesso)." },
           "conteudo": { "type": "string" },
           "status": { "$ref": "#/components/schemas/Status" },
           "consentimento": { "type": "boolean" },
@@ -1156,27 +1003,14 @@
           }
         }
       },
-      "CodigoAcesso": {
-        "type": "object",
-        "required": ["id", "aluno_codigo", "turma", "grupo", "criado_em", "ultimo_uso"],
-        "properties": {
-          "id": { "type": "string" },
-          "aluno_codigo": { "type": "string" },
-          "turma": { "type": "string" },
-          "grupo": { "type": "string" },
-          "criado_em": { "type": "string", "format": "date-time" },
-          "ultimo_uso": { "type": "string", "format": "date-time", "nullable": true }
-        }
-      },
       "Proposta": {
         "type": "object",
-        "required": ["id", "tema", "genero", "enunciado", "turmas", "prazo", "encerrada", "modalidade", "criado_por", "criado_em", "atualizado_em", "contagem"],
+        "required": ["id", "tema", "genero", "enunciado", "prazo", "encerrada", "modalidade", "criado_por", "criado_em", "atualizado_em", "contagem"],
         "properties": {
           "id": { "type": "string" },
           "tema": { "type": "string" },
           "genero": { "type": "string" },
           "enunciado": { "type": "string" },
-          "turmas": { "type": "array", "items": { "type": "string" } },
           "prazo": { "type": "string", "format": "date", "nullable": true, "description": "Informativo: não bloqueia importações." },
           "encerrada": { "type": "boolean" },
           "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Modalidade de correção das redações da proposta." },
@@ -1202,12 +1036,11 @@
           "tema": { "type": "string", "minLength": 3, "maxLength": 200 },
           "genero": { "type": "string", "enum": ["Dissertativo-argumentativo", "Narrativo", "Artigo de opinião", "Carta argumentativa", "Relato", "Outro"] },
           "enunciado": { "type": "string", "maxLength": 4000 },
-          "turmas": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "string", "maxLength": 30 } },
           "prazo": { "type": "string", "format": "date", "nullable": true },
           "encerrada": { "type": "boolean" },
           "modalidade": { "type": "string", "enum": ["enem", "convencional"], "description": "Ausente na criação: a modalidade padrão da configuração." }
         },
-        "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo", "turmas": ["8º A", "8º B"], "prazo": "2026-12-10" }
+        "example": { "tema": "Os desafios da mobilidade no campo", "genero": "Dissertativo-argumentativo", "prazo": "2026-12-10" }
       }
     }
   }

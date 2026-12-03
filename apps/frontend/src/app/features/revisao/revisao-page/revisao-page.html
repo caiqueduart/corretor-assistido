@@ -17,7 +17,7 @@
         </h1>
 
         <p class="revisao__meta">
-            {{ atual.turma }} · {{ atual.versao === 1 ? '1ª versão' : 'Reescrita (versão ' + atual.versao + ')' }}
+            {{ atual.versao === 1 ? '1ª versão' : 'Reescrita (versão ' + atual.versao + ')' }}
 
             <span class="etiqueta" [class.etiqueta--caneta]="atual.modalidade === 'enem'">
                 {{ atual.modalidade === 'enem' ? 'Modelo ENEM' : 'Correção convencional' }}

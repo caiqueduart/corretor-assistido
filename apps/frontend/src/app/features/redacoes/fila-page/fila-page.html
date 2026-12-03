@@ -49,12 +49,12 @@
 
         <div class="fila__filtros">
             <div class="campo fila__busca">
-                <label class="visualmente-oculto" for="fila-busca">Buscar por aluno ou título</label>
+                <label class="visualmente-oculto" for="fila-busca">Buscar por matrícula ou título</label>
                 <app-icone class="fila__lupa" nome="buscar" />
                 <input
                     id="fila-busca"
                     type="search"
-                    placeholder="Buscar por matrícula, nome ou título"
+                    placeholder="Buscar por matrícula ou título"
                     [value]="busca()"
                     (input)="busca.set($any($event.target).value)"
                 />
@@ -83,17 +83,6 @@
                     <option value="convencional">Convencional</option>
                 </select>
             </div>
-            @if (turmas().length > 1) {
-                <div class="campo">
-                    <label class="visualmente-oculto" for="fila-turma">Turma</label>
-                    <select id="fila-turma" [value]="turma()" (change)="turma.set($any($event.target).value)">
-                        <option value="">Todas as turmas</option>
-                        @for (t of turmas(); track t) {
-                            <option [value]="t">{{ t }}</option>
-                        }
-                    </select>
-                </div>
-            }
             @if (temFiltro()) {
                 <button class="botao botao--discreto botao--pequeno" type="button" (click)="limparFiltros()">
                     Limpar filtros
@@ -107,7 +96,7 @@
                     <table>
                         <thead>
                             <tr>
-                                <th scope="col">Aluno</th>
+                                <th scope="col">Matrícula</th>
                                 <th scope="col">Redação</th>
                                 <th scope="col">Situação</th>
                                 <th scope="col" class="fila__numero">Nota</th>
@@ -120,9 +109,8 @@
                                 <tr>
                                     <th scope="row">
                                         <a class="fila__aluno" [routerLink]="['/redacoes', redacao.id]">
-                                            {{ chamada.rotulo(redacao.aluno) }}
+                                            {{ redacao.aluno }}
                                         </a>
-                                        <span class="fila__sub">{{ redacao.turma }}</span>
                                     </th>
                                     <td>
                                         <span class="fila__redacao">{{ redacao.titulo }}</span>
@@ -130,9 +118,6 @@
                                             {{ redacao.modalidade === 'enem' ? 'ENEM' : 'Convencional' }}
                                             @if (redacao.versao > 1) {
                                                 · Reescrita
-                                            }
-                                            @if (redacao.origem === 'aluno') {
-                                                · Enviada pelo aluno
                                             }
                                             · {{ redacao.criadaEm | date: 'dd/MM' }}
                                         </span>

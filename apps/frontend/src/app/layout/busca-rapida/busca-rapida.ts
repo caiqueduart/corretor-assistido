@@ -6,7 +6,6 @@ import { StatusRedacao } from '../../core/redacoes/redacao.model';
 import { RedacoesService } from '../../core/redacoes/redacoes.service';
 import { Icone } from '../../shared/icone/icone';
 import { GrupoBusca, ItemBusca, buscar } from './busca';
-import { ChamadaService } from '../../core/alunos/chamada.service';
 import { PropostasService, descreverPrazo } from '../../core/propostas/propostas.service';
 import { AlunosService } from '../../core/redacoes/alunos.service';
 
@@ -32,7 +31,6 @@ export class BuscaRapida {
     private readonly redacoes = inject(RedacoesService);
     private readonly propostas = inject(PropostasService);
     private readonly alunos = inject(AlunosService);
-    private readonly chamada = inject(ChamadaService);
 
     private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
     private readonly campo = viewChild.required<ElementRef<HTMLInputElement>>('campo');
@@ -85,8 +83,8 @@ export class BuscaRapida {
             .map<ItemBusca>((redacao) => ({
                 id: `r-${redacao.id}`,
                 grupo: 'Redações',
-                titulo: `${this.chamada.rotulo(redacao.aluno)} · ${redacao.titulo}`,
-                detalhe: `${redacao.turma} · ${STATUS[redacao.status]}`,
+                titulo: `${redacao.aluno} · ${redacao.titulo}`,
+                detalhe: STATUS[redacao.status],
                 icone: 'redacoes',
                 link: `/redacoes/${redacao.id}`,
             }));
@@ -97,7 +95,7 @@ export class BuscaRapida {
                 id: `pr-${proposta.id}`,
                 grupo: 'Propostas',
                 titulo: proposta.tema,
-                detalhe: `${proposta.turmas.join(', ')} · ${proposta.encerrada ? 'encerrada' : descreverPrazo(proposta.prazo)}`,
+                detalhe: `${proposta.genero} · ${proposta.encerrada ? 'encerrada' : descreverPrazo(proposta.prazo)}`,
                 icone: 'proposta',
                 link: `/propostas/${proposta.id}`,
             }));
@@ -105,8 +103,8 @@ export class BuscaRapida {
         const alunos = this.alunos.alunos().map<ItemBusca>((aluno) => ({
             id: `a-${aluno.codigo}`,
             grupo: 'Alunos',
-            titulo: this.chamada.rotulo(aluno.codigo),
-            detalhe: `${aluno.turma} · ${aluno.versoes.length} ${aluno.versoes.length === 1 ? 'redação' : 'redações'}`,
+            titulo: `Matrícula ${aluno.codigo}`,
+            detalhe: `${aluno.versoes.length} ${aluno.versoes.length === 1 ? 'redação' : 'redações'}`,
             icone: 'alunos',
             link: `/alunos/${aluno.codigo}`,
         }));

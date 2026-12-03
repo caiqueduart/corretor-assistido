@@ -65,7 +65,7 @@ export class PropostasPage {
         return this.propostas
             .propostas()
             .filter((p) => p.encerrada === encerradas)
-            .filter((p) => !termo || normalizar(`${p.tema} ${p.genero} ${p.turmas.join(' ')}`).includes(termo))
+            .filter((p) => !termo || normalizar(`${p.tema} ${p.genero}`).includes(termo))
             .sort(
                 (a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999') || b.criadoEm.localeCompare(a.criadoEm),
             )
