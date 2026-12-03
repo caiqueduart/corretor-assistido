@@ -9,6 +9,10 @@ services:
         ports:
             - '8080:8080'
         env_file: apps/backend/.env
+        environment:
+            # Fixo: o banco precisa ficar no volume. Um DB_PATH relativo vindo do .env
+            # cairia em /home/nonroot (pasta de trabalho da imagem) e sumiria a cada rebuild.
+            DB_PATH: /dados/corretor.db
         volumes:
             - corretor-dados:/dados
         restart: unless-stopped
