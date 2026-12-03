@@ -13,11 +13,12 @@ import (
 	"time"
 )
 
-// OpenAICompativel fala o formato de chat da OpenAI (POST {BaseURL}/chat/completions),
-// aceito pela maioria dos serviços de IA. O padrão do projeto é o Google Gemini no
-// plano gratuito; Groq, OpenRouter, Ollama ou a própria OpenAI funcionam trocando
-// BaseURL, Modelo e APIKey.
-type OpenAICompativel struct {
+// ChatCompativel fala o formato de chat que virou padrão de mercado
+// (POST {BaseURL}/chat/completions, criado pela OpenAI e aceito pela maioria dos
+// serviços de IA). Não depende de nenhum serviço específico: o padrão do projeto é
+// o Google Gemini no plano gratuito, e Groq, OpenRouter, Ollama ou a OpenAI
+// funcionam trocando BaseURL, Modelo e APIKey.
+type ChatCompativel struct {
 	APIKey     string
 	NomeModelo string // ex.: gemini-3.5-flash
 	BaseURL    string // ex.: https://generativelanguage.googleapis.com/v1beta/openai
@@ -33,7 +34,7 @@ type OpenAICompativel struct {
 // errPedidoInvalido marca um HTTP 400 que não se encaixa nos outros casos.
 var errPedidoInvalido = errors.New("pedido recusado pelo serviço de IA")
 
-func (c *OpenAICompativel) Modelo() string { return c.NomeModelo }
+func (c *ChatCompativel) Modelo() string { return c.NomeModelo }
 
 type mensagemChat struct {
 	Role    string `json:"role"`
@@ -67,7 +68,7 @@ type erroChat struct {
 }
 
 // GerarJSON implementa Provedor.
-func (c *OpenAICompativel) GerarJSON(ctx context.Context, p Pedido, destino any) error {
+func (c *ChatCompativel) GerarJSON(ctx context.Context, p Pedido, destino any) error {
 	nome, sistema, usuario, schema := p.Nome, p.Sistema, p.Usuario, p.Esquema
 	maxTok := c.MaxTokens
 	if maxTok <= 0 {
@@ -120,7 +121,7 @@ func (c *OpenAICompativel) GerarJSON(ctx context.Context, p Pedido, destino any)
 }
 
 // enviar faz uma chamada e devolve o JSON da resposta (convenção de espera de repetir).
-func (c *OpenAICompativel) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
+func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/chat/completions", bytes.NewReader(corpo))
 	if err != nil {
 		return "", -1, err

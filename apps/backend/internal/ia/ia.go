@@ -3,8 +3,8 @@
 // O corretor só conhece a interface Provedor: monta as instruções, o texto e o
 // formato esperado da resposta (JSON Schema) e recebe o JSON preenchido. Para
 // usar outra IA, basta uma nova implementação de Provedor; nada mais muda.
-// Hoje há uma implementação, OpenAICompativel, que atende qualquer serviço no
-// formato de chat da OpenAI (Gemini, por padrão).
+// Hoje há uma implementação, ChatCompativel, que atende qualquer serviço no
+// formato padrão de chat (/chat/completions): Gemini, por padrão.
 package ia
 
 import (

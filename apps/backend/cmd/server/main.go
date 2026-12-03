@@ -68,7 +68,7 @@ func executar(log *slog.Logger) error {
 	// Adaptador da IA. Para usar outro serviço, troque esta implementação de ia.Provedor.
 	var prov ia.Provedor
 	if cfg.IAAPIKey != "" {
-		prov = &ia.OpenAICompativel{
+		prov = &ia.ChatCompativel{
 			APIKey: cfg.IAAPIKey, NomeModelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
 			HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
 		}

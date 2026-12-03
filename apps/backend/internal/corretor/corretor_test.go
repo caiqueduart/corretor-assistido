@@ -173,3 +173,20 @@ func TestMontarPedidoAvaliacaoSoComTextoETema(t *testing.T) {
 		t.Fatalf("pedido: %s", usu)
 	}
 }
+
+func TestInstrucoesCarregadasDosArquivosMD(t *testing.T) {
+	casos := map[string][]string{
+		instrucoesCorrecao:  {"<texto_do_estudante>", `"trecho"`, `"variacao"`, `"comentario_geral"`},
+		instrucoesAvaliacao: {"<texto_do_estudante>", `"chave"`, `"nota"`, `"justificativa"`, `"melhorar"`},
+	}
+	for texto, esperados := range casos {
+		if strings.HasPrefix(texto, "---") || strings.Contains(texto, "descricao:") {
+			t.Errorf("o cabeçalho do .md não deveria ir para a IA: %.80q", texto)
+		}
+		for _, e := range esperados {
+			if !strings.Contains(texto, e) {
+				t.Errorf("instruções sem %s: %.80q", e, texto)
+			}
+		}
+	}
+}

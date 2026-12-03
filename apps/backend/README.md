@@ -20,7 +20,7 @@ Sem `IA_API_KEY`, o servidor sobe e as demais telas funcionam, mas a correção 
 
 Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula, turma ou perfil do aluno). O plano tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
 
-**Trocar de IA.** O corretor só conhece a interface `ia.Provedor` (`internal/ia/ia.go`), que recebe as instruções, o texto e o JSON Schema da resposta e devolve o JSON preenchido. A implementação atual, `ia.OpenAICompativel` (`internal/ia/openai.go`), fala o formato de chat da OpenAI, então qualquer serviço compatível (Groq, OpenRouter, Ollama, a própria OpenAI) funciona trocando só `IA_BASE_URL` e `IA_MODELO`. Para um serviço com API própria, crie outra implementação de `ia.Provedor` e escolha-a em `cmd/server/main.go`. As instruções e os formatos de resposta ficam em `internal/corretor/prompts.go`.
+**Trocar de IA.** O corretor só conhece a interface `ia.Provedor` (`internal/ia/ia.go`), que recebe as instruções, o texto e o JSON Schema da resposta e devolve o JSON preenchido. A implementação atual, `ia.ChatCompativel` (`internal/ia/chat_compativel.go`), fala o formato padrão de chat (`/chat/completions`, criado pela OpenAI e adotado pela maioria dos serviços; o Gemini é chamado por ele), então qualquer serviço compatível (Groq, OpenRouter, Ollama, a OpenAI) funciona trocando só `IA_BASE_URL` e `IA_MODELO`. Para um serviço com API própria, crie outra implementação de `ia.Provedor` e escolha-a em `cmd/server/main.go`. As instruções enviadas à IA ficam em arquivos Markdown, um por tarefa, em `internal/corretor/instrucoes/` (`correcao.md` e `avaliacao.md`); veja o README dessa pasta. A montagem da mensagem e os formatos de resposta (JSON Schema) ficam em `internal/corretor/prompts.go`.
 
 Com Docker:
 
@@ -173,7 +173,7 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 ```
 cmd/server          ponto de entrada, administrador inicial e encerramento gracioso
 internal/api        rotas HTTP, autenticação por perfil, correção em segundo plano, OpenAPI e Swagger UI (docs/)
-internal/corretor   correção e notas: instruções para a IA (prompts.go), localização dos trechos e escala das notas
+internal/corretor   correção e notas: instruções para a IA (instrucoes/*.md), montagem dos pedidos (prompts.go), localização dos trechos e escala das notas
 internal/ia         adaptador da IA (interface Provedor) e a implementação no formato OpenAI (Gemini)
 internal/extracao   leitura de PDF, DOCX e TXT
 internal/store      SQLite, migrações e consultas
