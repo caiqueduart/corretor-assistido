@@ -106,8 +106,6 @@ func (s *Servidor) rotas() {
 	m.Handle("GET /api/textos", s.com(todos, s.listarTextos))
 	m.Handle("POST /api/textos", s.com(professores, s.criarTexto))
 	m.Handle("POST /api/textos/importar", s.com(professores, s.importarTextos))
-	m.Handle("POST /api/textos/exemplos", s.com(professores, s.carregarExemplos))
-	m.Handle("DELETE /api/textos/exemplos", s.com(professores, s.removerExemplos))
 	m.Handle("GET /api/textos/{id}", s.com(todos, s.obterTexto))
 	m.Handle("DELETE /api/textos/{id}", s.com(professores, s.excluirTexto))
 	m.Handle("POST /api/textos/{id}/corrigir", s.com(professores, s.corrigir))

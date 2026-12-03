@@ -33,7 +33,6 @@ services:
             IA_API_KEY: ${IA_API_KEY:-}
             IA_BASE_URL: ${IA_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
             IA_MODELO: ${IA_MODELO:-gemini-3.5-flash}
-            SEED_EXEMPLOS: ${SEED_EXEMPLOS:-false}
         volumes:
             - corretor-dados:/dados
         mem_limit: 256m

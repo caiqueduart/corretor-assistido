@@ -1,7 +1,7 @@
 .PHONY: rodar testar build docker
 
 rodar:
-	SEED_EXEMPLOS=true go run ./cmd/server
+	go run ./cmd/server
 
 testar:
 	go vet ./... && go test -race ./...

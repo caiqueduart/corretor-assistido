@@ -17,16 +17,13 @@
         <app-estado-vazio
             icone="importar"
             titulo="Nenhuma redação ainda"
-            texto="Importe a primeira redação (PDF, TXT ou DOCX) ou carregue os textos fictícios do roteiro de demonstração."
+            texto="Importe a primeira redação (PDF, TXT ou DOCX) para começar."
         >
             <div class="fila__acoes-vazio">
                 <a class="botao botao--primario" routerLink="/redacoes/nova">
                     <app-icone nome="importar" />
                     Importar redação
                 </a>
-                <button class="botao" type="button" [disabled]="carregandoExemplos()" (click)="carregarExemplos()">
-                    {{ carregandoExemplos() ? 'Carregando…' : 'Carregar textos de exemplo' }}
-                </button>
             </div>
         </app-estado-vazio>
     </div>
@@ -136,9 +133,6 @@
                                             }
                                             @if (redacao.origem === 'aluno') {
                                                 · Enviada pelo aluno
-                                            }
-                                            @if (redacao.exemplo) {
-                                                · Exemplo
                                             }
                                             · {{ redacao.criadaEm | date: 'dd/MM' }}
                                         </span>

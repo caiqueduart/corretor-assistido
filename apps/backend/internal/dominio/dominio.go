@@ -77,7 +77,6 @@ type Texto struct {
 	Conteudo            string        `json:"conteudo"`
 	Status              Status        `json:"status"`
 	Consentimento       bool          `json:"consentimento"`
-	Exemplo             bool          `json:"exemplo"`
 	Motor               string        `json:"motor"`
 	CriteriosUsados     []string      `json:"criterios_usados"`
 	ComentarioIA        string        `json:"comentario_ia"`

@@ -50,12 +50,17 @@ export class RedacoesMockApi extends RedacoesApi {
             comentarioProfessor: '',
             criadaEm: new Date().toISOString(),
             enviadaEm: null,
-            exemplo: false,
         };
 
         this.redacoes = [redacao, ...this.redacoes];
 
         return structuredClone(redacao);
+    }
+
+    async acompanharCorrecao(id: string): Promise<Redacao> {
+        await esperar(LATENCIA_MS);
+
+        return structuredClone(this.buscar(id));
     }
 
     async corrigirComIa(id: string): Promise<Redacao> {
@@ -158,16 +163,6 @@ export class RedacoesMockApi extends RedacoesApi {
         }
 
         return this.salvar({ ...redacao, status: 'devolvida', enviadaEm: new Date().toISOString() });
-    }
-
-    async carregarExemplos(): Promise<number> {
-        await esperar(LATENCIA_MS);
-
-        const existentes = new Set(this.redacoes.map((redacao) => redacao.id));
-        const novos = REDACOES_EXEMPLO.filter((redacao) => !existentes.has(redacao.id));
-        this.redacoes = [...structuredClone(novos), ...this.redacoes];
-
-        return novos.length;
     }
 
     private buscar(id: string): Redacao {

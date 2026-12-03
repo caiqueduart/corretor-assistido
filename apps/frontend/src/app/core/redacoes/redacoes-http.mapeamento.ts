@@ -29,7 +29,6 @@ export interface TextoApi {
     readonly origem?: 'professor' | 'aluno';
     readonly conteudo: string;
     readonly status: StatusApi;
-    readonly exemplo: boolean;
     readonly comentario_ia: string;
     readonly comentario_professor: string;
     readonly erro_correcao: string;
@@ -117,7 +116,6 @@ export function deTextoApi(t: TextoApi): Redacao {
         comentarioProfessor: t.comentario_professor,
         criadaEm: t.criado_em,
         enviadaEm: t.enviado_em,
-        exemplo: t.exemplo,
         erroCorrecao: t.erro_correcao || undefined,
         modalidade: t.modalidade ?? 'convencional',
         linhas: t.linhas ?? 0,

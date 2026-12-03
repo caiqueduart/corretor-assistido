@@ -15,7 +15,6 @@ import (
 
 	"corretor-textual/internal/corretor"
 	"corretor-textual/internal/dominio"
-	"corretor-textual/internal/exemplos"
 	"corretor-textual/internal/extracao"
 	"corretor-textual/internal/store"
 )
@@ -294,26 +293,6 @@ func primeiraMaiuscula(s string) string {
 	}
 	r := []rune(s)
 	return strings.ToUpper(string(r[0])) + string(r[1:])
-}
-
-func (s *Servidor) carregarExemplos(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
-	n, err := exemplos.Carregar(r.Context(), s.st, &u.ID)
-	if err != nil {
-		s.falhaInterna(w, r, err)
-		return
-	}
-	s.auditar(r, &u, "carregar_exemplos", "texto", "", strconv.Itoa(n))
-	escrever(w, http.StatusOK, map[string]int{"criados": n})
-}
-
-func (s *Servidor) removerExemplos(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
-	n, err := s.st.ExcluirExemplos(r.Context())
-	if err != nil {
-		s.falhaInterna(w, r, err)
-		return
-	}
-	s.auditar(r, &u, "remover_exemplos", "texto", "", strconv.Itoa(n))
-	escrever(w, http.StatusOK, map[string]int{"removidos": n})
 }
 
 // ---------- leitura ----------

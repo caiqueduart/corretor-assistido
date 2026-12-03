@@ -40,7 +40,7 @@ Fluxo: importar texto (PDF, TXT ou DOCX) com código do aluno, turma, perfil soc
 
 ## Evidence on Hand
 
-- Textos de exemplo do protótipo (8 produções sintéticas de 8º e 9º ano). São fictícios e devem continuar rotulados como exemplo.
+- Não há textos de exemplo no sistema: as redações entram pela importação do professor ou pelo envio do aluno com código de acesso. Os dados fictícios ficam só nos testes.
 - Não há logotipo, identidade visual oficial nem depoimentos.
 
 ## Product Principles

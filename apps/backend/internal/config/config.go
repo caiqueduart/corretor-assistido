@@ -28,8 +28,7 @@ type Config struct {
 	AdminSenha string // ADMIN_SENHA
 	AdminNome  string // ADMIN_NOME
 
-	SeedExemplos bool // SEED_EXEMPLOS
-	MaxUploadMB  int  // MAX_UPLOAD_MB
+	MaxUploadMB int // MAX_UPLOAD_MB
 }
 
 func Carregar() (Config, error) {
@@ -59,12 +58,6 @@ func Carregar() (Config, error) {
 	}
 	if c.SessaoDuracao, err = envDur("SESSAO_DURACAO", c.SessaoDuracao); err != nil {
 		return c, err
-	}
-	if v := os.Getenv("SEED_EXEMPLOS"); v != "" {
-		c.SeedExemplos, err = strconv.ParseBool(v)
-		if err != nil {
-			return c, fmt.Errorf("SEED_EXEMPLOS: use true ou false")
-		}
 	}
 	return c, nil
 }

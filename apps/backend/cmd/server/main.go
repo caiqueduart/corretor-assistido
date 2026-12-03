@@ -16,7 +16,6 @@ import (
 	"corretor-textual/internal/auth"
 	"corretor-textual/internal/config"
 	"corretor-textual/internal/dominio"
-	"corretor-textual/internal/exemplos"
 	"corretor-textual/internal/ia"
 	"corretor-textual/internal/store"
 )
@@ -56,13 +55,6 @@ func executar(log *slog.Logger) error {
 	}
 	if _, err := st.ObterConfiguracao(ctx); err != nil {
 		return err
-	}
-	if cfg.SeedExemplos {
-		n, err := exemplos.Carregar(ctx, st, nil)
-		if err != nil {
-			return err
-		}
-		log.Info("textos de exemplo carregados", "criados", n)
 	}
 
 	// Adaptador da IA. Para usar outro serviço, troque esta implementação de ia.Provedor.

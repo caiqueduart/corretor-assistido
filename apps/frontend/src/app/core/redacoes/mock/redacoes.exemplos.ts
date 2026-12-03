@@ -93,7 +93,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
             'Que cena bonita você criou com a família na varanda! Na reescrita, revise os acentos e a vírgula antes de “mas”.',
         criadaEm: '2026-10-05T13:00:00.000Z',
         enviadaEm: '2026-10-05T16:00:00.000Z',
-        exemplo: true,
     },
     {
         id: 'd-02',
@@ -124,7 +123,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: 'Excelente reescrita! Falta só o acento em “ninguém”.',
         criadaEm: '2026-10-07T13:00:00.000Z',
         enviadaEm: '2026-10-07T16:00:00.000Z',
-        exemplo: true,
     },
     {
         id: 'd-03',
@@ -241,7 +239,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
             'Você mostrou muito bem o trabalho na feira com seu avô. Na reescrita, revise os acentos e algumas formas da fala.',
         criadaEm: '2026-10-05T17:48:00.000Z',
         enviadaEm: '2026-10-05T20:48:00.000Z',
-        exemplo: true,
     },
     {
         id: 'd-04',
@@ -296,7 +293,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: 'Ótimo trabalho! Seu texto ficou bem pontuado. Só falta o acento em “freguês”.',
         criadaEm: '2026-10-07T17:48:00.000Z',
         enviadaEm: '2026-10-07T20:48:00.000Z',
-        exemplo: true,
     },
     {
         id: 'd-05',
@@ -375,7 +371,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: 'Seu texto é cheio de afeto e de detalhes do São João. Revise as vírgulas e os acentos.',
         criadaEm: '2026-10-06T13:00:00.000Z',
         enviadaEm: null,
-        exemplo: true,
     },
     {
         id: 'd-08',
@@ -454,7 +449,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: 'Você criou suspense até o gol! Revise os acentos e não esqueça o ponto final.',
         criadaEm: '2026-10-06T17:48:00.000Z',
         enviadaEm: null,
-        exemplo: true,
     },
     {
         id: 'd-06',
@@ -472,7 +466,6 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: '',
         criadaEm: '2026-10-08T13:00:00.000Z',
         enviadaEm: null,
-        exemplo: true,
     },
     {
         id: 'd-07',
@@ -490,6 +483,5 @@ export const REDACOES_EXEMPLO: Redacao[] = [
         comentarioProfessor: '',
         criadaEm: '2026-10-08T15:24:00.000Z',
         enviadaEm: null,
-        exemplo: true,
     },
 ];

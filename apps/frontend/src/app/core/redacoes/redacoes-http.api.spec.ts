@@ -29,7 +29,6 @@ const TEXTO: TextoApi = {
     origem_id: null,
     conteudo: 'Eu ja fui.',
     status: 'revisao',
-    exemplo: false,
     comentario_ia: 'Bom texto.',
     comentario_professor: 'Bom texto.',
     erro_correcao: '',
@@ -143,12 +142,41 @@ describe('RedacoesHttpApi', () => {
         await expect(promessa).rejects.toThrow('O PDF parece ser uma imagem.');
     });
 
-    it('corrige esperando o resultado e explica a falha', async () => {
+    it('pede a correção, acompanha até o fim e explica a falha', async () => {
+        api.intervaloCorrecaoMs = 0;
         const promessa = api.corrigirComIa('t1');
-        const req = http.expectOne('/api/textos/t1/corrigir?aguardar=true');
-        req.flush({ ...TEXTO, status: 'pendente', erro_correcao: 'A IA está sobrecarregada.' });
+        http.expectOne('/api/textos/t1/corrigir').flush({ ...TEXTO, status: 'corrigindo' }, { status: 202, statusText: 'Accepted' });
+        await new Promise((fim) => setTimeout(fim, 5));
+        http.expectOne('/api/textos/t1').flush({ ...TEXTO, status: 'corrigindo' });
+        await new Promise((fim) => setTimeout(fim, 5));
+        http.expectOne('/api/textos/t1').flush({ ...TEXTO, status: 'pendente', erro_correcao: 'A IA está sobrecarregada.' });
 
         await expect(promessa).rejects.toThrow('A IA está sobrecarregada.');
+    });
+
+    it('devolve a correção pronta quando o texto sai de "corrigindo"', async () => {
+        api.intervaloCorrecaoMs = 0;
+        const promessa = api.corrigirComIa('t1');
+        http.expectOne('/api/textos/t1/corrigir').flush({ ...TEXTO, status: 'corrigindo' }, { status: 202, statusText: 'Accepted' });
+        await new Promise((fim) => setTimeout(fim, 5));
+        http.expectOne('/api/textos/t1').flush(TEXTO);
+
+        expect((await promessa).status).toBe('em-revisao');
+    });
+
+    it('se a correção já estava em andamento, só acompanha', async () => {
+        api.intervaloCorrecaoMs = 0;
+        const promessa = api.corrigirComIa('t1');
+        http.expectOne('/api/textos/t1/corrigir').flush(
+            { erro: { codigo: 'conflito', mensagem: 'A correção deste texto já está em andamento.' } },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await new Promise((fim) => setTimeout(fim, 5));
+        http.expectOne('/api/textos/t1').flush({ ...TEXTO, status: 'corrigindo' });
+        await new Promise((fim) => setTimeout(fim, 5));
+        http.expectOne('/api/textos/t1').flush(TEXTO);
+
+        expect((await promessa).status).toBe('em-revisao');
     });
 
     it('decide um apontamento ajustado como "editada" e devolve o texto atualizado', async () => {

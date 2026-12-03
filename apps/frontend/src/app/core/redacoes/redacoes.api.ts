@@ -15,8 +15,11 @@ export abstract class RedacoesApi {
 
     abstract importar(nova: NovaRedacao): Promise<Redacao>;
 
-    /** Pede à IA a correção segundo os critérios ativos. */
+    /** Pede à IA a correção segundo os critérios ativos e espera o resultado. */
     abstract corrigirComIa(id: string): Promise<Redacao>;
+
+    /** Espera terminar uma correção que já está em andamento (ex.: depois de recarregar a página). */
+    abstract acompanharCorrecao(id: string): Promise<Redacao>;
 
     abstract decidir(
         id: string,
@@ -35,7 +38,4 @@ export abstract class RedacoesApi {
 
     /** Valida a revisão e libera a devolutiva ao estudante. */
     abstract enviarDevolutiva(id: string): Promise<Redacao>;
-
-    /** Carrega os textos fictícios do roteiro de demonstração. Devolve quantos foram criados. */
-    abstract carregarExemplos(): Promise<number>;
 }

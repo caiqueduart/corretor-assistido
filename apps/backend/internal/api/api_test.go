@@ -367,23 +367,6 @@ func TestFluxoCompleto(t *testing.T) {
 		t.Fatalf("config: %s", r.bruto)
 	}
 
-	// Exemplos de demonstração.
-	r = c.chamar("POST", "/api/textos/exemplos", prof, nil)
-	if r.corpo["criados"].(float64) != 8 {
-		t.Fatalf("exemplos: %s", r.bruto)
-	}
-	if r = c.chamar("POST", "/api/textos/exemplos", prof, nil); r.corpo["criados"].(float64) != 0 {
-		t.Fatalf("exemplos repetidos: %s", r.bruto)
-	}
-	r = c.chamar("GET", "/api/textos/d-01/devolutiva", prof, nil)
-	exigir(t, r, 200, "devolutiva do exemplo")
-	if !strings.HasPrefix(r.corpo["texto_corrigido"].(string), "Na semana passada, faltou luz") {
-		t.Fatalf("exemplo: %v", r.corpo["texto_corrigido"])
-	}
-	if r = c.chamar("DELETE", "/api/textos/exemplos", prof, nil); r.corpo["removidos"].(float64) != 8 {
-		t.Fatalf("remover exemplos: %s", r.bruto)
-	}
-
 	// Exclusão, auditoria e logout.
 	exigir(t, c.chamar("DELETE", "/api/textos/"+v2, prof, nil), 204, "excluir")
 	exigir(t, c.chamar("GET", "/api/textos/"+v2, prof, nil), 404, "texto excluído")

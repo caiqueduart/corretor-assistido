@@ -38,7 +38,7 @@ Sem Docker, dá para rodar o back-end com Go:
 cd apps/backend
 cp .env.example .env
 set -a; source .env; set +a
-SEED_EXEMPLOS=true go run ./cmd/server
+go run ./cmd/server
 ```
 
 O front-end sobe em http://localhost:4200 e encaminha `/api` para `http://localhost:8080` (`apps/frontend/proxy.conf.json`), sem precisar de CORS. Entre com o e-mail e a senha do administrador definidos no `.env` e cadastre um professor em Administração › Usuários: é com ele que se corrige. Sem `ADMIN_SENHA`, a senha gerada aparece uma única vez no log do back-end.
@@ -82,8 +82,7 @@ Perfis (os mesmos da POC): o **administrador** cadastra professores e outros usu
 
 - O token de acesso fica no `localStorage` até expirar (`SESSAO_DURACAO`, 12h por padrão). Uma resposta 401 encerra a sessão e volta ao login.
 - A configuração do admin (critérios, perfis sociolinguísticos e limiar de viés) vale na importação.
-- A correção é feita pela IA (Gemini, `IA_API_KEY`) e a tela espera o resultado (`?aguardar=true`). Sem a chave, a correção fica indisponível e o topo da tela mostra "Sem IA".
-- Com o banco vazio, a tela de Redações oferece "Carregar textos de exemplo".
+- A correção é feita pela IA (Gemini, `IA_API_KEY`) em segundo plano: o back-end responde na hora e a tela acompanha o texto até a correção terminar (mesmo depois de recarregar a página). Sem a chave, a correção fica indisponível e o topo da tela mostra "Sem IA".
 - Propostas organizam as redações por atividade: a importação pode escolher a proposta (turma e título vêm dela), e a fila, as métricas e o CSV filtram por proposta. Proposta encerrada não recebe redações novas.
 - Alunos são identificados pela **matrícula** (4 a 20 letras e números, com ao menos um número). O nome real é opcional e fica só no navegador do professor (lista de chamada local), nunca no servidor nem na IA.
 - Cada proposta tem uma **modalidade de correção**: modelo ENEM (5 competências, 0 a 200, total até 1000, texto de 20 a 30 linhas) ou convencional (6 critérios de 0 a 10, média ponderada). A IA sugere a nota de cada item com justificativa, pontos a melhorar e sugestão; o professor valida na aba **Notas** da revisão, e a devolutiva só é registrada com todas as notas validadas. A página **Correções** reúne as avaliações; o admin define a modalidade padrão e os pesos em **Administração › Configurações**.

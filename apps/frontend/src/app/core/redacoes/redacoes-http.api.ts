@@ -14,10 +14,20 @@ interface RespostaImportacao {
 
 const base = (id: string) => `/api/textos/${encodeURIComponent(id)}`;
 
+/** Correção que passa disso provavelmente travou; o professor é avisado (ela pode terminar depois). */
+const LIMITE_CORRECAO_MS = 5 * 60_000;
+/** Falhas seguidas de rede toleradas enquanto acompanha a correção. */
+const FALHAS_TOLERADAS = 5;
+
+const esperar = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** `RedacoesApi` sobre o back-end em Go (`/api/textos`). */
 @Injectable()
 export class RedacoesHttpApi extends RedacoesApi {
     private readonly http = inject(HttpClient);
+
+    /** Intervalo entre as consultas enquanto a IA corrige (os testes usam 0). */
+    intervaloCorrecaoMs = 2000;
 
     async listar(): Promise<Redacao[]> {
         const resposta = await this.chamar(
@@ -65,18 +75,59 @@ export class RedacoesHttpApi extends RedacoesApi {
         return deTextoApi(criado);
     }
 
-    /** Pede a correção à IA e espera o resultado. */
+    /**
+     * Pede a correção à IA e acompanha até o fim. O back-end corrige em segundo plano
+     * (responde 202 na hora); a tela consulta o texto até ele sair de "corrigindo".
+     * Assim uma correção demorada (fila, limite do plano gratuito) não derruba a conexão.
+     */
     async corrigirComIa(id: string): Promise<Redacao> {
-        const texto = deTextoApi(
-            await this.chamar(this.http.post<TextoApi>(`${base(id)}/corrigir`, null, { params: { aguardar: 'true' } })),
-        );
+        try {
+            await this.chamar(this.http.post<TextoApi>(`${base(id)}/corrigir`, null));
+        } catch (erro) {
+            // Já em andamento (clique repetido, outra aba, resposta perdida): só acompanha.
+            const atual = await this.obter(id).catch(() => null);
 
-        // Se a correção falha, o back-end volta o texto para "pendente" e explica o motivo.
-        if (texto.status === 'aguardando-ia' && texto.erroCorrecao) {
-            throw new Error(texto.erroCorrecao);
+            if (atual?.status !== 'corrigindo') {
+                throw erro;
+            }
         }
 
-        return texto;
+        return this.acompanharCorrecao(id);
+    }
+
+    async acompanharCorrecao(id: string): Promise<Redacao> {
+        const limite = Date.now() + LIMITE_CORRECAO_MS;
+        let falhas = 0;
+
+        for (;;) {
+            await esperar(this.intervaloCorrecaoMs);
+
+            let texto: Redacao;
+
+            try {
+                texto = await this.obter(id);
+                falhas = 0;
+            } catch (erro) {
+                if (++falhas >= FALHAS_TOLERADAS) {
+                    throw erro;
+                }
+
+                continue;
+            }
+
+            if (texto.status !== 'corrigindo') {
+                // Se a correção falha, o back-end volta o texto para "pendente" e explica o motivo.
+                if (texto.status === 'aguardando-ia' && texto.erroCorrecao) {
+                    throw new Error(texto.erroCorrecao);
+                }
+
+                return texto;
+            }
+
+            if (Date.now() > limite) {
+                throw new Error('A correção está demorando mais que o normal. Clique de novo daqui a pouco para ver o resultado.');
+            }
+        }
     }
 
     async decidir(
@@ -117,12 +168,6 @@ export class RedacoesHttpApi extends RedacoesApi {
 
     async enviarDevolutiva(id: string): Promise<Redacao> {
         return deTextoApi(await this.chamar(this.http.post<TextoApi>(`${base(id)}/enviar`, {})));
-    }
-
-    async carregarExemplos(): Promise<number> {
-        const resposta = await this.chamar(this.http.post<{ criados: number }>('/api/textos/exemplos', null));
-
-        return resposta.criados;
     }
 
     private async obter(id: string): Promise<Redacao> {

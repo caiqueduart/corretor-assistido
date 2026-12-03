@@ -47,8 +47,6 @@ export interface Redacao {
     readonly comentarioProfessor: string;
     readonly criadaEm: string;
     readonly enviadaEm: string | null;
-    /** Texto fictício de demonstração. */
-    readonly exemplo: boolean;
     /** Motivo da última correção que falhou, para o professor tentar de novo. */
     readonly erroCorrecao?: string;
     /** Proposta de redação a que pertence; ausente ou null nas avulsas. */

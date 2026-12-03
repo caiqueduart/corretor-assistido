@@ -82,7 +82,6 @@ Aba **Variables**:
 | `DOMINIO` | o domínio da saída da pilha (`IP.sslip.io`) |
 | `ADMIN_EMAIL` | opcional, e-mail do admin (padrão `admin@escola.exemplo`) |
 | `GRAFANA_ANONIMO` | opcional, `true` deixa ver o Grafana sem login (útil na apresentação) |
-| `SEED_EXEMPLOS` | opcional, `true` (padrão) carrega as redações de exemplo |
 | `IA_MODELO` | opcional, modelo da IA (padrão `gemini-3.5-flash`) |
 | `IA_BASE_URL` | opcional, outro provedor no formato OpenAI (padrão Gemini) |
 

@@ -163,7 +163,6 @@ jobs:
                   IA_MODELO: ${{ vars.IA_MODELO || 'gemini-3.5-flash' }}
                   GRAFANA_SENHA: ${{ secrets.GRAFANA_SENHA }}
                   GRAFANA_ANONIMO: ${{ vars.GRAFANA_ANONIMO || 'false' }}
-                  SEED_EXEMPLOS: ${{ vars.SEED_EXEMPLOS || 'true' }}
               run: |
                   test -n "$ADMIN_SENHA" || { echo "::error::Crie o secret ADMIN_SENHA"; exit 1; }
                   test -n "$GRAFANA_SENHA" || { echo "::error::Crie o secret GRAFANA_SENHA"; exit 1; }
@@ -177,7 +176,6 @@ jobs:
                     echo "IA_API_KEY=$IA_API_KEY"
                     echo "IA_BASE_URL=$IA_BASE_URL"
                     echo "IA_MODELO=$IA_MODELO"
-                    echo "SEED_EXEMPLOS=$SEED_EXEMPLOS"
                     echo "GRAFANA_SENHA=$GRAFANA_SENHA"
                     echo "GRAFANA_ANONIMO=$GRAFANA_ANONIMO"
                   } > deploy/.env

@@ -9,10 +9,10 @@ Requisitos: Go 1.24 ou mais novo e um compilador C (o driver do SQLite usa cgo).
 ```bash
 cp .env.example .env              # ajuste IA_API_KEY e ADMIN_*
 set -a; source .env; set +a
-SEED_EXEMPLOS=true go run ./cmd/server
+go run ./cmd/server
 ```
 
-No primeiro início, o banco é criado em `./dados/corretor.db` junto com o administrador. Sem `ADMIN_SENHA`, uma senha é gerada e aparece **uma única vez** no log. `SEED_EXEMPLOS=true` carrega os 8 textos do roteiro de demonstração, os mesmos da interface.
+No primeiro início, o banco é criado em `./dados/corretor.db` junto com o administrador. Sem `ADMIN_SENHA`, uma senha é gerada e aparece **uma única vez** no log.
 
 Sem `IA_API_KEY`, o servidor sobe e as demais telas funcionam, mas a correção responde `503 ia_nao_configurada`.
 
@@ -45,7 +45,6 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | `admin@corretor.local`, gerada, `Administrador` | Primeiro administrador (só com o banco vazio)   |
 | `SESSAO_DURACAO`                           | `12h`                                           | Validade do login                               |
 | `MAX_UPLOAD_MB`                            | `10`                                            | Tamanho máximo de cada arquivo                  |
-| `SEED_EXEMPLOS`                            | `false`                                         | Carrega os textos de demonstração               |
 
 Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, latência e saturação da fila de correção; ver `internal/observabilidade` e `deploy/README.md`). Em produção, o proxy bloqueia essa rota para quem vem de fora.
 
@@ -54,7 +53,7 @@ Métricas para o Prometheus em `GET /metrics` (Golden Signals: tráfego, erros, 
 | Perfil | Pode |
 |---|---|
 | `admin` | Cadastrar professores e outros usuários, definir critérios de correção, perfis sociolinguísticos e alerta de viés, ver textos, métricas e auditoria. **Não corrige.** |
-| `professor` | Importar, corrigir, revisar, enviar devolutivas e carregar ou remover exemplos |
+| `professor` | Importar, corrigir, revisar, enviar devolutivas |
 
 São os dois perfis previstos na POC. O estudante não tem conta: entra só por código e recebe a devolutiva pelo professor (PDF). Se o professor gerar um código de acesso, ele também envia redações e vê a devolutiva registrada pelas rotas públicas `/api/aluno/*`. Contas `leitura` de versões anteriores viram professor desativado na migração `003`; os códigos de acesso dos alunos estão na `004`; o admin decide se reativa.
 
@@ -118,7 +117,6 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 | `POST /api/textos`                                | professor         | Cria a partir de texto colado `{aluno_codigo, turma, grupo, titulo, conteudo, origem_id, consentimento}` |
 | `POST /api/textos/importar`                       | professor         | `multipart/form-data` com até 20 `arquivos` (PDF, TXT, DOCX) e os mesmos campos                          |
 |                                                   |                   | `proposta_id` (opcional, em ambas as formas): turma e título vêm da proposta; proposta encerrada recusa  |
-| `POST/DELETE /api/textos/exemplos`                | professor         | Carrega ou remove os textos de demonstração                                                              |
 | `GET /api/textos/{id}`                            | todos             | Texto com apontamentos                                                                                   |
 | `DELETE /api/textos/{id}`                         | professor         | Exclui o texto                                                                                           |
 | `POST /api/textos/{id}/corrigir`                  | professor         | Corrige com a IA; `?aguardar=true` opcional                                                              |
@@ -163,7 +161,6 @@ Todas as rotas `/api` (exceto o login) exigem `Authorization: Bearer <token>`. O
 **Métricas.**
 
 - Seguem as mesmas regras da interface da POC.
-- Com os textos de exemplo, dão discordância geral de 26% e alerta de viés no perfil Rural (45%).
 - Um grupo só gera alerta com pelo menos 3 decisões.
 
 **Banco.** SQLite com WAL atende bem a escala da POC (algumas turmas). As consultas estão isoladas em `internal/store`, então trocar por PostgreSQL afeta só o driver, os parâmetros e as migrações.
@@ -177,7 +174,6 @@ internal/corretor   correção e notas: instruções para a IA (instrucoes/*.md)
 internal/ia         adaptador da IA (interface Provedor) e a implementação no formato OpenAI (Gemini)
 internal/extracao   leitura de PDF, DOCX e TXT
 internal/store      SQLite, migrações e consultas
-internal/exemplos   os 8 textos do roteiro de demonstração
 ```
 
 ## Limitações e próximos passos

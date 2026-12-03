@@ -84,7 +84,6 @@ export class FilaPage {
 
     protected readonly abas = ABAS;
     protected readonly erros = signal<Readonly<Record<string, string>>>({});
-    protected readonly carregandoExemplos = signal(false);
 
     protected readonly aba = signal<Aba>('revisar');
     protected readonly busca = signal('');
@@ -175,26 +174,6 @@ export class FilaPage {
         this.turma.set('');
         this.proposta.set('');
         this.modalidade.set('');
-    }
-
-    protected async carregarExemplos(): Promise<void> {
-        this.carregandoExemplos.set(true);
-
-        try {
-            const criados = await this.redacoes.carregarExemplos();
-            this.avisos.mostrar('Textos de exemplo carregados', {
-                texto: criados
-                    ? `${criados} redações fictícias prontas para testar.`
-                    : 'Os exemplos já estavam carregados.',
-            });
-        } catch (erro) {
-            this.avisos.mostrar('Não foi possível carregar os exemplos', {
-                tipo: 'erro',
-                texto: erro instanceof Error ? erro.message : undefined,
-            });
-        } finally {
-            this.carregandoExemplos.set(false);
-        }
     }
 
     protected async corrigir(redacao: Redacao): Promise<void> {

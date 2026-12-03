@@ -35,6 +35,8 @@ export class RedacoesService {
                 this.estado.set(redacoes);
                 this.erroCarga.set(null);
                 this.carregado.set(true);
+                // Correções que seguiam no servidor (ex.: página recarregada no meio): acompanha até o fim.
+                redacoes.filter((redacao) => redacao.status === 'corrigindo').forEach((r) => this.acompanhar(r.id));
             },
             (erro: unknown) => {
                 // Permite tentar de novo com outra chamada a carregar().
@@ -61,13 +63,6 @@ export class RedacoesService {
         this.erroCarga.set(null);
     }
 
-    async carregarExemplos(): Promise<number> {
-        const criados = await this.api.carregarExemplos();
-        await this.recarregar();
-
-        return criados;
-    }
-
     redacao(id: Signal<string>): Signal<Redacao | undefined> {
         return computed(() => this.estado().find((redacao) => redacao.id === id()));
     }
@@ -84,7 +79,11 @@ export class RedacoesService {
     }
 
     async corrigirComIa(id: string): Promise<void> {
-        this.substituirLocal(id, (redacao) => ({ ...redacao, status: 'corrigindo' }));
+        if (this.ocupada(id)) {
+            return;
+        }
+
+        this.substituirLocal(id, (redacao) => ({ ...redacao, status: 'corrigindo', erroCorrecao: undefined }));
 
         try {
             await this.executar(id, () => this.api.corrigirComIa(id));
@@ -92,6 +91,20 @@ export class RedacoesService {
             this.substituirLocal(id, (redacao) => ({ ...redacao, status: 'aguardando-ia' }));
             throw erro;
         }
+    }
+
+    private acompanhar(id: string): void {
+        if (this.ocupada(id)) {
+            return;
+        }
+
+        this.executar(id, () => this.api.acompanharCorrecao(id)).catch((erro: unknown) =>
+            this.substituirLocal(id, (redacao) => ({
+                ...redacao,
+                status: 'aguardando-ia',
+                erroCorrecao: erro instanceof Error ? erro.message : 'A correção falhou. Tente de novo.',
+            })),
+        );
     }
 
     /** Atualiza a tela na hora e confirma no servidor; em caso de falha, volta ao estado anterior. */
