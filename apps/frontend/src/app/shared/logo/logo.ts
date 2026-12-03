@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 let proximoId = 0;
 
-/** Marca do Corretor Assistido (a mesma do favicon). O tamanho vem do CSS de quem usa. */
+/**
+ * Marca do Corretor Assistido (a mesma do favicon). O tamanho vem do CSS de quem usa.
+ * Em fundo escuro (menu lateral), use `clara`: quadrado branco com o desenho azul.
+ */
 @Component({
     selector: 'app-logo',
     template: `
@@ -13,19 +16,19 @@ let proximoId = 0;
                     <stop offset="1" stop-color="#1e3a8a" />
                 </linearGradient>
             </defs>
-            <rect width="32" height="32" rx="8" [attr.fill]="'url(#' + gradiente + ')'" />
+            <rect width="32" height="32" rx="8" [attr.fill]="clara() ? '#fff' : 'url(#' + gradiente + ')'" />
             <path
                 d="M8.5 10h11M8.5 14.5h7"
                 fill="none"
-                stroke="#fff"
-                stroke-opacity=".7"
+                [attr.stroke]="clara() ? '#1d4ed8' : '#fff'"
+                [attr.stroke-opacity]="clara() ? 0.55 : 0.7"
                 stroke-width="2.4"
                 stroke-linecap="round"
             />
             <path
                 d="M12 21l4 4 8.5-9.5"
                 fill="none"
-                stroke="#fff"
+                [attr.stroke]="clara() ? '#1d4ed8' : '#fff'"
                 stroke-width="3.2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -48,6 +51,8 @@ let proximoId = 0;
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Logo {
+    readonly clara = input(false);
+
     /** Id único: vários logos na mesma página não podem dividir o gradiente. */
     protected readonly gradiente = `logo-gradiente-${proximoId++}`;
 }

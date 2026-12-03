@@ -1,122 +1,97 @@
-/* Login: fundo azul da marca, título à esquerda e o formulário num cartão. */
+/* Login no padrão Atlas (layout.css: .login). */
 :host {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    display: block;
     min-height: 100dvh;
     overflow: hidden;
-    background: var(--gradient-deep);
-    color: #fff;
+    background: var(--bg);
 }
 
 .login {
-    /* Faixas de luz em arco, só decoração. */
-    &__fundo {
+    &__bg {
         position: absolute;
         inset: 0;
         pointer-events: none;
+        background:
+            radial-gradient(40rem 30rem at 15% 10%, color-mix(in srgb, #3b82f6 28%, transparent), transparent 70%),
+            radial-gradient(36rem 28rem at 90% 90%, color-mix(in srgb, #1d4ed8 24%, transparent), transparent 70%),
+            radial-gradient(24rem 20rem at 85% 8%, color-mix(in srgb, #60a5fa 18%, transparent), transparent 70%);
 
-        &::before,
         &::after {
             content: '';
             position: absolute;
-            border-radius: 50%;
-            filter: blur(2px);
-        }
-
-        &::before {
-            top: -18rem;
-            left: -14rem;
-            width: 48rem;
-            height: 48rem;
-            border: 7rem solid color-mix(in srgb, #3b82f6 22%, transparent);
-            box-shadow: inset 0 0 6rem color-mix(in srgb, #60a5fa 18%, transparent);
-        }
-
-        &::after {
-            right: -16rem;
-            bottom: -22rem;
-            width: 44rem;
-            height: 44rem;
-            border: 6rem solid color-mix(in srgb, #6366f1 18%, transparent);
+            inset: 0;
+            background-image: radial-gradient(
+                circle,
+                color-mix(in srgb, var(--text) 9%, transparent) 1px,
+                transparent 1.5px
+            );
+            background-size: 10px 10px;
         }
     }
 
     &__main {
         position: relative;
         z-index: 1;
-        display: grid;
-        flex: 1;
-        align-content: center;
+        display: flex;
         align-items: center;
-        justify-items: center;
-        gap: var(--space-6);
-        width: 100%;
-        max-width: 60rem;
-        margin: 0 auto;
+        justify-content: center;
+        min-height: 100dvh;
         padding: var(--space-8) var(--space-4);
-
-        @media (width >= 60rem) {
-            grid-template-columns: max-content 26rem;
-            justify-content: center;
-            gap: 4rem;
-            padding: var(--space-8) var(--space-6);
-        }
     }
 
-    &__intro {
-        display: grid;
-        gap: var(--space-5);
-        justify-self: stretch;
-        max-width: 28rem;
-
-        @media (width >= 60rem) {
-            justify-self: end;
-        }
+    &__card {
+        width: 100%;
+        max-width: 27rem;
+        overflow: hidden;
+        border-radius: var(--radius-xl);
+        background: var(--surface);
+        box-shadow:
+            0 1px 2px rgba(15, 23, 42, 0.06),
+            0 16px 40px -12px rgba(15, 23, 42, 0.18);
     }
 
     &__marca {
         display: flex;
         align-items: center;
         gap: var(--space-3);
-        font-size: var(--text-lg);
+        margin-bottom: var(--space-6);
+        color: var(--text);
+        font-size: var(--text-md);
         font-weight: var(--weight-semibold);
     }
 
     &__logo {
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: var(--radius-md);
-        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3);
+        width: 2.25rem;
+        height: 2.25rem;
     }
 
-    &__titulo {
-        font-size: clamp(2rem, 5vw, 2.75rem);
-        font-weight: var(--weight-semibold);
-        letter-spacing: -0.02em;
-        line-height: 1.1;
-    }
-
-    &__cartao {
+    &__side {
         display: flex;
         flex-direction: column;
+        justify-content: center;
         gap: var(--space-4);
         width: 100%;
-        max-width: 26rem;
+        max-width: 28rem;
+        margin: 0 auto;
         padding: var(--space-8) var(--space-6);
-        border-radius: var(--radius-xl);
-        background: var(--surface);
-        color: var(--text);
-        box-shadow: 0 24px 60px -20px rgba(2, 6, 23, 0.6);
 
-        @media (width >= 60rem) {
-            padding: 2.25rem 2rem;
+        @media (width >= 48rem) {
+            padding: 2.5rem 2.25rem;
         }
     }
 
-    &__dica {
+    &__title {
+        color: var(--text);
+        font-size: 1.5rem;
+        font-weight: var(--weight-semibold);
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+    }
+
+    &__sub {
+        margin-top: var(--space-2);
         color: var(--text-muted);
-        font-size: var(--text-sm);
     }
 
     &__senha {
@@ -142,21 +117,11 @@
     &__entrar {
         width: 100%;
         height: var(--control-lg);
-        margin-top: var(--space-2);
     }
 
-    &__esqueceu {
+    &__foot {
         color: var(--text-muted);
         font-size: var(--text-sm);
-        text-align: center;
-    }
-
-    &__rodape {
-        position: relative;
-        z-index: 1;
-        padding: var(--space-4);
-        color: var(--sidebar-text);
-        font-size: var(--text-xs);
         text-align: center;
     }
 }
