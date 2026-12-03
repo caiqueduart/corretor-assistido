@@ -36,10 +36,10 @@
         class="etiqueta topbar__ia"
         [class.etiqueta--sucesso]="ia()"
         [class.etiqueta--marca-texto]="!ia()"
-        [title]="ia() ? 'A correção usa a IA.' : 'Sem chave da IA no servidor: a correção usa regras fixas.'"
+        [title]="ia() ? 'A correção usa a IA.' : 'Sem chave da IA no servidor: a correção fica indisponível.'"
     >
         <span class="topbar__ponto" aria-hidden="true"></span>
-        {{ ia() ? 'IA ativa' : 'Correção simulada' }}
+        {{ ia() ? 'IA ativa' : 'Sem IA' }}
     </span>
 }
 

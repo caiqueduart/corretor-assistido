@@ -12,11 +12,11 @@
     </div>
 } @else if (estado(); as atual) {
     @if (atual.iaConfigurada) {
-        <p class="aviso aviso--sucesso">A correção por IA está ligada. O motor simulado continua disponível.</p>
+        <p class="aviso aviso--sucesso">A correção por IA está ligada.</p>
     } @else {
         <p class="aviso aviso--atencao">
-            A IA não está configurada no servidor (falta a chave da API). Só a correção simulada, por regras fixas, está
-            disponível.
+            A IA não está configurada no servidor (falta a chave IA_API_KEY). As correções ficam indisponíveis até a
+            chave ser configurada.
         </p>
     }
 

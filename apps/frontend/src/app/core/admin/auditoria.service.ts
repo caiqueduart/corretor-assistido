@@ -131,8 +131,8 @@ export function descreverDetalhe(registro: Pick<RegistroAuditoria, 'acao' | 'det
         case 'remover_exemplos':
             return `${detalhe} ${detalhe === '1' ? 'texto' : 'textos'}`;
         case 'corrigir': {
-            const motor =
-                p.get('motor') === 'ia' ? 'IA' : p.get('motor') === 'simulado' ? 'motor simulado' : p.get('motor');
+            const modelo = p.get('modelo');
+            const motor = p.get('motor') === 'ia' ? (modelo ? `IA (${modelo})` : 'IA') : p.get('motor');
             const n = p.get('apontamentos');
 
             return [motor, n && `${n} ${n === '1' ? 'apontamento' : 'apontamentos'}`].filter(Boolean).join(' · ');

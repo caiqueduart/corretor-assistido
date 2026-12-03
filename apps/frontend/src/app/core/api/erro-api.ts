@@ -7,15 +7,6 @@ interface CorpoErroApi {
 
 const MENSAGEM_PADRAO = 'Ocorreu um erro inesperado. Tente de novo.';
 
-/** Código do erro devolvido pela API, quando houver (ex.: `email_em_uso`). */
-export function codigoDeErro(erro: unknown): string | null {
-    if (erro instanceof HttpErrorResponse) {
-        return (erro.error as CorpoErroApi | null)?.erro?.codigo ?? null;
-    }
-
-    return null;
-}
-
 /** Mensagem pronta para mostrar ao usuário a partir de qualquer erro de chamada. */
 export function mensagemDeErro(erro: unknown, padrao = MENSAGEM_PADRAO): string {
     if (erro instanceof HttpErrorResponse) {

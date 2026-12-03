@@ -118,23 +118,3 @@ export function desviosPor100Palavras(redacao: Redacao): number {
 
     return (100 * apontamentosDaDevolutiva(redacao).length) / palavras;
 }
-
-export interface SituacaoDesvio {
-    readonly apontamento: Apontamento;
-    /** O trecho original ainda aparece na versão seguinte. */
-    readonly persistiu: boolean;
-}
-
-/** Para cada desvio validado na versão anterior, verifica se ele ainda aparece na reescrita. */
-export function compararVersoes(anterior: Redacao, reescrita: Redacao): SituacaoDesvio[] {
-    return apontamentosDaDevolutiva(anterior).map((apontamento) => ({
-        apontamento,
-        persistiu: new RegExp(`(^|[^\\p{L}])${escaparRegex(apontamento.trecho)}([^\\p{L}]|$)`, 'u').test(
-            reescrita.conteudo,
-        ),
-    }));
-}
-
-function escaparRegex(texto: string): string {
-    return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}

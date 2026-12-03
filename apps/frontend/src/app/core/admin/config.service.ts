@@ -104,7 +104,7 @@ export class ConfigService {
     private readonly ativa = signal<ConfiguracaoCorrecao | null>(null);
     private readonly ia = signal<boolean | null>(null);
 
-    /** Se o servidor tem a chave da IA (null enquanto não se sabe). Sem ela, a correção é simulada. */
+    /** Se o servidor tem a chave da IA (null enquanto não se sabe). Sem ela, não há correção. */
     readonly iaConfigurada = this.ia.asReadonly();
 
     /** Perfis que o professor pode escolher ao importar. */

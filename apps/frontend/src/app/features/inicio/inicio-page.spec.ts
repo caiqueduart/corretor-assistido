@@ -64,6 +64,6 @@ describe('InicioPage', () => {
         expect(el.querySelectorAll('.kpi')).toHaveLength(0);
         expect(el.textContent).not.toContain('Continue de onde parou');
         expect(el.textContent).toContain('Atividade recente');
-        expect(el.textContent).toContain('Simulada');
+        expect(el.textContent).toContain('Sem IA');
     });
 });

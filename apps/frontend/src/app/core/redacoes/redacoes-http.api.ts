@@ -65,7 +65,7 @@ export class RedacoesHttpApi extends RedacoesApi {
         return deTextoApi(criado);
     }
 
-    /** Espera a correção terminar (motor de IA, ou o simulado se a IA não estiver configurada). */
+    /** Pede a correção à IA e espera o resultado. */
     async corrigirComIa(id: string): Promise<Redacao> {
         const texto = deTextoApi(
             await this.chamar(this.http.post<TextoApi>(`${base(id)}/corrigir`, null, { params: { aguardar: 'true' } })),

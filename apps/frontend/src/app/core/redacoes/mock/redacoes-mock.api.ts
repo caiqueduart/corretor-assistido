@@ -1,8 +1,7 @@
 import { Injectable } from '@angular/core';
 
-import { CRITERIOS, CRITERIOS_CONVENCIONAIS, Decisao, NovaRedacao, Redacao } from '../redacao.model';
+import { CRITERIOS_CONVENCIONAIS, Decisao, NovaRedacao, Redacao } from '../redacao.model';
 import { NotaValidada, RedacoesApi } from '../redacoes.api';
-import { corrigirSimulado } from './correcao-simulada';
 import { REDACOES_EXEMPLO } from './redacoes.exemplos';
 
 const LATENCIA_MS = 250;
@@ -66,14 +65,15 @@ export class RedacoesMockApi extends RedacoesApi {
         await esperar(LATENCIA_IA_MS);
 
         const redacao = this.buscar(id);
-        const resultado = corrigirSimulado(id, redacao.conteudo, CRITERIOS);
+        const comentario = 'Bom texto.';
 
+        // Nos testes a "IA" não aponta nada novo: só muda o status e dá notas fixas.
         return this.salvar({
             ...redacao,
             status: 'em-revisao',
-            apontamentos: resultado.apontamentos,
-            comentarioIa: resultado.comentario,
-            comentarioProfessor: resultado.comentario,
+            apontamentos: [],
+            comentarioIa: comentario,
+            comentarioProfessor: comentario,
             // A modalidade convencional, com uma nota fixa por critério (só para os testes).
             modalidade: 'convencional',
             notas: CRITERIOS_CONVENCIONAIS.map((c) => ({

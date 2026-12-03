@@ -1,17 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { mensagemDeErro } from '../../core/api/erro-api';
 import { AuthService } from '../../core/auth/auth.service';
 import { destinoSeguro } from '../../core/auth/guards';
 import { Icone } from '../../shared/icone/icone';
-import { AcessoRapido } from './acesso-rapido';
-import { ContaDemo } from './conta-demo';
 
 @Component({
     selector: 'app-login-page',
-    imports: [ReactiveFormsModule, Icone, AcessoRapido],
+    imports: [ReactiveFormsModule, Icone],
     templateUrl: './login-page.html',
     styleUrl: './login-page.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,13 +30,6 @@ export class LoginPage {
     protected readonly entrando = signal(false);
     protected readonly erro = signal<string | null>(null);
     protected readonly senhaVisivel = signal(false);
-
-    /** Acesso rápido (só em desenvolvimento): preenche e-mail e senha; o usuário confirma em "Entrar". */
-    protected preencher(conta: ContaDemo): void {
-        this.formulario.setValue({ email: conta.email, senha: conta.senha });
-        this.formulario.markAsPristine();
-        this.erro.set(null);
-    }
 
     protected async entrar(): Promise<void> {
         this.formulario.markAllAsTouched();

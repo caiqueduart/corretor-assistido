@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { codigoDeErro, mensagemDeErro } from '../api/erro-api';
+import { mensagemDeErro } from '../api/erro-api';
 import { UsuarioApi } from './auth.model';
 import { AuthService } from './auth.service';
 import { autenticacaoInterceptor } from './autenticacao.interceptor';
@@ -213,13 +213,12 @@ describe('guards', () => {
 });
 
 describe('erro-api', () => {
-    it('extrai código e mensagem do corpo de erro da API', () => {
+    it('extrai a mensagem do corpo de erro da API', () => {
         const erro = new HttpErrorResponse({
             status: 409,
             error: { erro: { codigo: 'email_em_uso', mensagem: 'Já existe um usuário com este e-mail.' } },
         });
 
-        expect(codigoDeErro(erro)).toBe('email_em_uso');
         expect(mensagemDeErro(erro)).toBe('Já existe um usuário com este e-mail.');
     });
 

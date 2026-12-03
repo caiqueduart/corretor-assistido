@@ -1,9 +1,6 @@
 /** Critério de correção. Os ativos são definidos pelo admin (`/api/config`). */
 export type Criterio = string;
 
-/** Critérios da especificação da POC, usados quando a configuração não está disponível. */
-export const CRITERIOS: readonly Criterio[] = ['Ortografia', 'Pontuação'];
-
 /** Perfil sociolinguístico. A lista é definida pelo admin (`/api/config`). */
 export type PerfilSociolinguistico = string;
 
