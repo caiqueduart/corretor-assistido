@@ -18,6 +18,9 @@ type Config struct {
 	IAAPIKey  string // IA_API_KEY
 	IAModelo  string // IA_MODELO
 	IABaseURL string // IA_BASE_URL
+	// IA_RACIOCINIO: nível de raciocínio do modelo (low, medium, high). Baixo deixa a correção
+	// bem mais rápida; vazio ("-") deixa o padrão do serviço.
+	IARaciocinio string
 
 	CorrecaoConcorrencia int           // CORRECAO_CONCORRENCIA
 	CorrecaoTimeout      time.Duration // CORRECAO_TIMEOUT
@@ -38,11 +41,12 @@ func Carregar() (Config, error) {
 		IAAPIKey:             os.Getenv("IA_API_KEY"),
 		IAModelo:             env("IA_MODELO", "gemini-3.5-flash"),
 		IABaseURL:            strings.TrimRight(env("IA_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"), "/"),
+		IARaciocinio:         env("IA_RACIOCINIO", "low"),
 		AdminEmail:           os.Getenv("ADMIN_EMAIL"),
 		AdminSenha:           os.Getenv("ADMIN_SENHA"),
 		AdminNome:            env("ADMIN_NOME", "Administrador"),
 		CorrecaoConcorrencia: 4,
-		CorrecaoTimeout:      240 * time.Second,
+		CorrecaoTimeout:      6 * time.Minute,
 		SessaoDuracao:        12 * time.Hour,
 		MaxUploadMB:          10,
 	}
@@ -58,6 +62,9 @@ func Carregar() (Config, error) {
 	}
 	if c.SessaoDuracao, err = envDur("SESSAO_DURACAO", c.SessaoDuracao); err != nil {
 		return c, err
+	}
+	if c.IARaciocinio == "-" {
+		c.IARaciocinio = ""
 	}
 	return c, nil
 }

@@ -64,7 +64,7 @@ func executar(log *slog.Logger) error {
 			APIKey: cfg.IAAPIKey, NomeModelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
 			Log: log,
 		}
-		log.Info("correção por IA ativa", "servico", cfg.IABaseURL, "modelo", cfg.IAModelo)
+		log.Info("correção por IA ativa", "servico", cfg.IABaseURL, "modelo", cfg.IAModelo, "raciocinio", cfg.IARaciocinio)
 	} else {
 		log.Warn("IA_API_KEY não definida: a correção fica indisponível até configurar a chave")
 	}

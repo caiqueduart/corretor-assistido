@@ -18,7 +18,7 @@ Sem `IA_API_KEY`, o servidor sobe e as demais telas funcionam, mas a correção 
 
 ### IA
 
-Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula ou perfil do aluno). O plano tem limite de pedidos por minuto; quando estoura, o servidor espera e tenta de novo, e o professor vê "Muitas correções seguidas" se ainda assim falhar.
+Toda correção é feita pela IA: o Google Gemini no plano gratuito, com o modelo `gemini-3.5-flash`. Gere a chave (só precisa de uma conta Google, sem cartão) em https://aistudio.google.com/apikey e coloque em `IA_API_KEY`. No plano grátis o Google pode usar o conteúdo enviado para melhorar os produtos dele (decisão aceita para a POC; o texto vai sem matrícula ou perfil do aluno). O plano tem limite de pedidos por minuto e por dia, e cada correção gasta um pedido. Em erro temporário o servidor repete no máximo duas vezes; se a correção estourar o tempo, não repete (o Google já contou o pedido).
 
 **Trocar de IA.** O corretor só conhece a interface `ia.Provedor` (`internal/ia/ia.go`), que recebe as instruções, o texto e o JSON Schema da resposta e devolve o JSON preenchido. A implementação atual, `ia.ChatCompativel` (`internal/ia/chat_compativel.go`), fala o formato padrão de chat (`/chat/completions`, criado pela OpenAI e adotado pela maioria dos serviços; o Gemini é chamado por ele), então qualquer serviço compatível (Groq, OpenRouter, Ollama, a OpenAI) funciona trocando só `IA_BASE_URL` e `IA_MODELO`. Para um serviço com API própria, crie outra implementação de `ia.Provedor` e escolha-a em `cmd/server/main.go`. Cada correção é uma chamada só à IA, que devolve apontamentos, comentário e notas juntos. As instruções enviadas ficam em arquivos Markdown em `internal/corretor/instrucoes/` (`correcao.md` e `avaliacao.md`, enviados juntos); veja o README dessa pasta. A montagem da mensagem e os formatos de resposta (JSON Schema) ficam em `internal/corretor/prompts.go`.
 
@@ -41,7 +41,8 @@ Testes: `make testar` (ou `go test -race ./...`).
 | `IA_BASE_URL`                              | Gemini (`…/v1beta/openai`)                      | Provedor no formato OpenAI                      |
 | `IA_MODELO`                                | `gemini-3.5-flash`                              | Modelo usado na correção                        |
 | `CORRECAO_CONCORRENCIA`                    | `4`                                             | Correções simultâneas                           |
-| `CORRECAO_TIMEOUT`                         | `150s`                                          | Tempo máximo de uma correção                    |
+| `IA_RACIOCINIO`                            | `low`                                           | Nível de raciocínio do modelo (`-` = padrão)    |
+| `CORRECAO_TIMEOUT`                         | `6m`                                            | Tempo máximo de uma correção                    |
 | `ADMIN_EMAIL`, `ADMIN_SENHA`, `ADMIN_NOME` | `admin@corretor.local`, gerada, `Administrador` | Primeiro administrador (só com o banco vazio)   |
 | `SESSAO_DURACAO`                           | `12h`                                           | Validade do login                               |
 | `MAX_UPLOAD_MB`                            | `10`                                            | Tamanho máximo de cada arquivo                  |

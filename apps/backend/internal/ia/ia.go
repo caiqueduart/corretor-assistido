@@ -52,7 +52,7 @@ var (
 // espera < 0 indica erro definitivo; espera == 0 usa o intervalo padrão.
 func repetir(ctx context.Context, tentativas int, enviar func() (string, time.Duration, error), destino any) error {
 	if tentativas <= 0 {
-		tentativas = 5
+		tentativas = 3
 	}
 	var ultimo error
 	for t := 0; t < tentativas; t++ {
