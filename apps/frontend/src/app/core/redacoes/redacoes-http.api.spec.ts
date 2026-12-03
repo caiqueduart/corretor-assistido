@@ -93,6 +93,8 @@ describe('mapeamento da API de textos', () => {
             melhorar: 'Acentos.',
             sugestao: 'Releia.',
             notaProfessor: 160,
+            melhorarProfessor: null,
+            sugestaoProfessor: null,
         });
         expect(deTextoApi(TEXTO)).toMatchObject({ modalidade: 'convencional', notas: [] });
     });

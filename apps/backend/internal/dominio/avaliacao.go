@@ -96,17 +96,36 @@ func TituloItem(chave string) string {
 
 // Nota de um item: a IA sugere com justificativa, pontos a melhorar e sugestão; o professor valida.
 type Nota struct {
-	Chave         string     `json:"chave"`
-	Titulo        string     `json:"titulo"`
-	Peso          int        `json:"peso"`
-	NotaMaxima    int        `json:"nota_maxima"`
-	NotaIA        int        `json:"nota_ia"`
-	Justificativa string     `json:"justificativa"`
-	Melhorar      string     `json:"melhorar"`
-	Sugestao      string     `json:"sugestao"`
-	NotaProfessor *int       `json:"nota_professor"`
-	DecididoPor   *string    `json:"decidido_por"`
-	DecididoEm    *time.Time `json:"decidido_em"`
+	Chave         string `json:"chave"`
+	Titulo        string `json:"titulo"`
+	Peso          int    `json:"peso"`
+	NotaMaxima    int    `json:"nota_maxima"`
+	NotaIA        int    `json:"nota_ia"`
+	Justificativa string `json:"justificativa"`
+	Melhorar      string `json:"melhorar"`
+	Sugestao      string `json:"sugestao"`
+	NotaProfessor *int   `json:"nota_professor"`
+	// Versões do professor do "a melhorar" e da sugestão (nil: vale o texto da IA).
+	MelhorarProfessor *string    `json:"melhorar_professor"`
+	SugestaoProfessor *string    `json:"sugestao_professor"`
+	DecididoPor       *string    `json:"decidido_por"`
+	DecididoEm        *time.Time `json:"decidido_em"`
+}
+
+// MelhorarFinal é o "a melhorar" que vai ao aluno: o do professor, se ele revisou.
+func (n Nota) MelhorarFinal() string {
+	if n.MelhorarProfessor != nil {
+		return *n.MelhorarProfessor
+	}
+	return n.Melhorar
+}
+
+// SugestaoFinal é a sugestão que vai ao aluno: a do professor, se ele revisou.
+func (n Nota) SugestaoFinal() string {
+	if n.SugestaoProfessor != nil {
+		return *n.SugestaoProfessor
+	}
+	return n.Sugestao
 }
 
 // ModalidadeDasNotas reconhece a modalidade em que as notas foram dadas.

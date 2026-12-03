@@ -140,23 +140,55 @@
             cursor: pointer;
         }
 
-        dl {
-            display: grid;
-            gap: var(--space-1);
-            margin: var(--space-2) 0 0;
-            padding: var(--space-3);
-            border-radius: var(--radius-md);
-            background: var(--surface-muted);
-        }
+    }
 
-        dt {
-            font-size: var(--text-xs);
-            font-weight: var(--weight-semibold);
-        }
+    &__campos {
+        display: grid;
+        gap: var(--space-3);
+        margin-top: var(--space-2);
+        padding: var(--space-3);
+        border-radius: var(--radius-md);
+        background: var(--surface-muted);
+    }
 
-        dd {
-            margin: 0 0 var(--space-1);
-            color: var(--text-muted);
+    &__campo {
+        display: grid;
+        gap: var(--space-1);
+
+        p {
+            margin: 0;
+        }
+    }
+
+    &__rotulo {
+        font-size: var(--text-xs);
+        font-weight: var(--weight-semibold);
+    }
+
+    &__aviso {
+        margin-left: var(--space-1);
+        color: var(--text-muted);
+        font-weight: var(--weight-regular, 400);
+    }
+
+    &__justificativa {
+        color: var(--text-muted);
+    }
+
+    &__texto {
+        width: 100%;
+        min-height: 4.5rem;
+        padding: var(--space-2);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm, 6px);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        resize: vertical;
+
+        &:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 1px;
         }
     }
 }

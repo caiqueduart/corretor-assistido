@@ -608,8 +608,10 @@ func (s *Servidor) devolutiva(w http.ResponseWriter, r *http.Request, u dominio.
 func (s *Servidor) validarNotas(w http.ResponseWriter, r *http.Request, u dominio.Usuario) {
 	var in struct {
 		Notas []struct {
-			Chave string `json:"chave"`
-			Nota  *int   `json:"nota"`
+			Chave    string  `json:"chave"`
+			Nota     *int    `json:"nota"`
+			Melhorar *string `json:"melhorar"`
+			Sugestao *string `json:"sugestao"`
 		} `json:"notas"`
 	}
 	if !lerJSON(w, r, &in) {
@@ -619,14 +621,17 @@ func (s *Servidor) validarNotas(w http.ResponseWriter, r *http.Request, u domini
 		falha(w, http.StatusUnprocessableEntity, "notas_obrigatorias", "Informe ao menos uma nota.")
 		return
 	}
-	notas := map[string]*int{}
+	notas := map[string]store.ValidacaoNota{}
 	partes := make([]string, 0, len(in.Notas))
 	for _, n := range in.Notas {
 		chave := strings.ToLower(strings.TrimSpace(n.Chave))
-		notas[chave] = n.Nota
+		notas[chave] = store.ValidacaoNota{Nota: n.Nota, Melhorar: n.Melhorar, Sugestao: n.Sugestao}
 		v := "desfeita"
 		if n.Nota != nil {
 			v = strconv.Itoa(*n.Nota)
+		}
+		if n.Melhorar != nil || n.Sugestao != nil {
+			v += "+textos"
 		}
 		partes = append(partes, chave+"="+v)
 	}
@@ -645,14 +650,14 @@ func (s *Servidor) validarNotas(w http.ResponseWriter, r *http.Request, u domini
 	escrever(w, http.StatusOK, map[string]any{"notas": out})
 }
 
+// notaDevolutiva é a nota como chega ao estudante: a justificativa da IA fica só com o professor.
 type notaDevolutiva struct {
-	Chave         string `json:"chave"`
-	Titulo        string `json:"titulo"`
-	Nota          int    `json:"nota"`
-	NotaMaxima    int    `json:"nota_maxima"`
-	Justificativa string `json:"justificativa"`
-	Melhorar      string `json:"melhorar"`
-	Sugestao      string `json:"sugestao"`
+	Chave      string `json:"chave"`
+	Titulo     string `json:"titulo"`
+	Nota       int    `json:"nota"`
+	NotaMaxima int    `json:"nota_maxima"`
+	Melhorar   string `json:"melhorar"`
+	Sugestao   string `json:"sugestao"`
 }
 
 // montarDevolutiva é o que o estudante recebe: só os apontamentos validados pelo professor.
@@ -678,7 +683,7 @@ func montarDevolutiva(t dominio.Texto) map[string]any {
 	if total, maximo, ok := dominio.Total(t.Notas, true); ok {
 		notas := make([]notaDevolutiva, 0, len(t.Notas))
 		for _, n := range t.Notas {
-			notas = append(notas, notaDevolutiva{n.Chave, n.Titulo, *n.NotaProfessor, n.NotaMaxima, n.Justificativa, n.Melhorar, n.Sugestao})
+			notas = append(notas, notaDevolutiva{n.Chave, n.Titulo, *n.NotaProfessor, n.NotaMaxima, n.MelhorarFinal(), n.SugestaoFinal()})
 		}
 		d["avaliacao"] = map[string]any{
 			"modalidade":  dominio.ModalidadeDasNotas(t.Notas),

@@ -48,6 +48,8 @@ export interface NotaApi {
     readonly melhorar: string;
     readonly sugestao: string;
     readonly nota_professor: number | null;
+    readonly melhorar_professor?: string | null;
+    readonly sugestao_professor?: string | null;
 }
 
 export function deNotaApi(n: NotaApi): NotaItem {
@@ -61,6 +63,8 @@ export function deNotaApi(n: NotaApi): NotaItem {
         melhorar: n.melhorar,
         sugestao: n.sugestao,
         notaProfessor: n.nota_professor,
+        melhorarProfessor: n.melhorar_professor ?? null,
+        sugestaoProfessor: n.sugestao_professor ?? null,
     };
 }
 

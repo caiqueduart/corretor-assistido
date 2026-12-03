@@ -138,13 +138,21 @@ export class RedacoesMockApi extends RedacoesApi {
         await esperar(LATENCIA_MS);
 
         const redacao = this.buscarEmRevisao(id);
-        const novas = new Map(notas.map((n) => [n.chave, n.nota]));
+        const novas = new Map(notas.map((n) => [n.chave, n]));
 
         return this.salvar({
             ...redacao,
-            notas: (redacao.notas ?? []).map((n) =>
-                novas.has(n.chave) ? { ...n, notaProfessor: novas.get(n.chave) ?? null } : n,
-            ),
+            notas: (redacao.notas ?? []).map((n) => {
+                const v = novas.get(n.chave);
+                return v
+                    ? {
+                          ...n,
+                          notaProfessor: v.nota,
+                          melhorarProfessor: v.melhorar?.trim() ?? n.melhorarProfessor,
+                          sugestaoProfessor: v.sugestao?.trim() ?? n.sugestaoProfessor,
+                      }
+                    : n;
+            }),
         });
     }
 

@@ -4,7 +4,9 @@ import { apontamentosDaDevolutiva } from '../../../core/redacoes/analise';
 import {
     Redacao,
     formatarNota,
+    melhorarFinal,
     modalidadeDasNotas,
+    sugestaoFinal,
     textoFinal,
     totalNotas,
 } from '../../../core/redacoes/redacao.model';
@@ -24,10 +26,12 @@ export class Devolutiva {
     protected readonly validados = computed(() => apontamentosDaDevolutiva(this.redacao()));
     protected readonly ocultos = computed(() => this.redacao().apontamentos.length - this.validados().length);
 
-    /** Só as notas validadas pelo professor chegam ao aluno, com o que melhorar e a sugestão. */
+    /** Só as notas validadas pelo professor chegam ao aluno, com os textos que ele revisou. */
     protected readonly notas = computed(() =>
         (this.redacao().notas ?? []).flatMap((n) =>
-            n.notaProfessor === null ? [] : [{ ...n, nota: n.notaProfessor }],
+            n.notaProfessor === null
+                ? []
+                : [{ ...n, nota: n.notaProfessor, melhorar: melhorarFinal(n), sugestao: sugestaoFinal(n) }],
         ),
     );
     protected readonly total = computed(() => totalNotas(this.redacao().notas ?? []));

@@ -4,6 +4,10 @@ export interface NotaValidada {
     /** c1..c5 (ENEM) ou o critério convencional. */
     readonly chave: string;
     readonly nota: number | null;
+    /** Versão do professor do "a melhorar" (ausente: mantém o que havia; vazio: tira da devolutiva). */
+    readonly melhorar?: string;
+    /** Versão do professor da sugestão (ausente: mantém o que havia; vazio: tira da devolutiva). */
+    readonly sugestao?: string;
 }
 
 /**

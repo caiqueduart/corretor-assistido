@@ -75,14 +75,28 @@ export interface NotaItem {
     /** 200 (ENEM) ou 10 (convencional). */
     readonly notaMaxima: number;
     readonly notaIa: number;
-    /** Por que a IA sugeriu a nota. */
+    /** Por que a IA sugeriu a nota. Só para o professor: não vai ao aluno. */
     readonly justificativa: string;
-    /** Erros e pontos a melhorar. */
+    /** Erros e pontos a melhorar, segundo a IA. */
     readonly melhorar: string;
-    /** Sugestão de melhoria para o aluno. */
+    /** Sugestão de melhoria para o aluno, segundo a IA. */
     readonly sugestao: string;
     /** Nota validada pelo professor; só ela chega ao aluno. */
     readonly notaProfessor: number | null;
+    /** Versão do professor do "a melhorar" (null ou ausente: vale o da IA). */
+    readonly melhorarProfessor?: string | null;
+    /** Versão do professor da sugestão (null ou ausente: vale a da IA). */
+    readonly sugestaoProfessor?: string | null;
+}
+
+/** O "a melhorar" que vai ao aluno: o do professor, se ele revisou. */
+export function melhorarFinal(nota: NotaItem): string {
+    return nota.melhorarProfessor ?? nota.melhorar;
+}
+
+/** A sugestão que vai ao aluno: a do professor, se ele revisou. */
+export function sugestaoFinal(nota: NotaItem): string {
+    return nota.sugestaoProfessor ?? nota.sugestao;
 }
 
 export interface ItemAvaliacao {

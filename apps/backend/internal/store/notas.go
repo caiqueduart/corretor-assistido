@@ -4,18 +4,19 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"corretor-textual/internal/dominio"
 )
 
-const colsNota = `chave, peso, nota_maxima, nota_ia, justificativa, melhorar, sugestao, nota_professor, decidido_por, decidido_em`
+const colsNota = `chave, peso, nota_maxima, nota_ia, justificativa, melhorar, sugestao, nota_professor, melhorar_professor, sugestao_professor, decidido_por, decidido_em`
 
 func scanNota(r interface{ Scan(...any) error }, prefixo ...any) (dominio.Nota, error) {
 	var n dominio.Nota
 	var prof, quando sql.NullInt64
-	var por sql.NullString
-	dest := append(prefixo, &n.Chave, &n.Peso, &n.NotaMaxima, &n.NotaIA, &n.Justificativa, &n.Melhorar, &n.Sugestao, &prof, &por, &quando)
+	var por, melhorar, sugestao sql.NullString
+	dest := append(prefixo, &n.Chave, &n.Peso, &n.NotaMaxima, &n.NotaIA, &n.Justificativa, &n.Melhorar, &n.Sugestao, &prof, &melhorar, &sugestao, &por, &quando)
 	if err := r.Scan(dest...); err != nil {
 		return n, err
 	}
@@ -24,6 +25,8 @@ func scanNota(r interface{ Scan(...any) error }, prefixo ...any) (dominio.Nota, 
 		v := int(prof.Int64)
 		n.NotaProfessor = &v
 	}
+	n.MelhorarProfessor = strNula(melhorar)
+	n.SugestaoProfessor = strNula(sugestao)
 	n.DecididoPor = strNula(por)
 	n.DecididoEm = deMsNulo(quando)
 	return n, nil
@@ -69,9 +72,17 @@ func gravarNotas(ctx context.Context, ex execer, textoID string, notas []dominio
 	return nil
 }
 
-// ValidarNotas registra a nota do professor por item (chave). Nota nil desfaz a validação.
-// valida confere a nota na escala do item (nota máxima).
-func (s *Store) ValidarNotas(ctx context.Context, textoID string, notas map[string]*int, usuarioID string) ([]dominio.Nota, error) {
+// ValidacaoNota é o que o professor decide num item: a nota e, se quiser, a sua versão
+// do "a melhorar" e da sugestão. Nota nil desfaz a validação (os textos ficam).
+// Texto nil mantém o que já havia (o do professor ou, se não houver, o da IA).
+type ValidacaoNota struct {
+	Nota     *int
+	Melhorar *string
+	Sugestao *string
+}
+
+// ValidarNotas registra a decisão do professor por item (chave).
+func (s *Store) ValidarNotas(ctx context.Context, textoID string, notas map[string]ValidacaoNota, usuarioID string) ([]dominio.Nota, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -93,17 +104,23 @@ func (s *Store) ValidarNotas(ctx context.Context, textoID string, notas map[stri
 		existe[n.Chave] = true
 	}
 	agora := ms(time.Now())
-	for chave, nota := range notas {
+	for chave, v := range notas {
 		if !existe[chave] {
 			return nil, ErrConflito{fmt.Sprintf("A redação não tem nota para %q.", chave)}
 		}
-		if nota != nil && !dominio.NotaValida(mod, *nota) {
+		if v.Nota != nil && !dominio.NotaValida(mod, *v.Nota) {
 			return nil, ErrNotaInvalida{Modalidade: mod}
 		}
-		if nota == nil {
+		if v.Nota == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE notas SET nota_professor = NULL, decidido_por = NULL, decidido_em = NULL WHERE texto_id = ? AND chave = ?`, textoID, chave)
 		} else {
-			_, err = tx.ExecContext(ctx, `UPDATE notas SET nota_professor = ?, decidido_por = ?, decidido_em = ? WHERE texto_id = ? AND chave = ?`, *nota, usuarioID, agora, textoID, chave)
+			_, err = tx.ExecContext(ctx, `UPDATE notas SET nota_professor = ?, decidido_por = ?, decidido_em = ? WHERE texto_id = ? AND chave = ?`, *v.Nota, usuarioID, agora, textoID, chave)
+		}
+		if err == nil && v.Melhorar != nil {
+			_, err = tx.ExecContext(ctx, `UPDATE notas SET melhorar_professor = ? WHERE texto_id = ? AND chave = ?`, strings.TrimSpace(*v.Melhorar), textoID, chave)
+		}
+		if err == nil && v.Sugestao != nil {
+			_, err = tx.ExecContext(ctx, `UPDATE notas SET sugestao_professor = ? WHERE texto_id = ? AND chave = ?`, strings.TrimSpace(*v.Sugestao), textoID, chave)
 		}
 		if err != nil {
 			return nil, err

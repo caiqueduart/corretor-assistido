@@ -543,7 +543,7 @@
       "put": {
         "tags": ["Correção e revisão"],
         "summary": "Validar as notas por item",
-        "description": "Só `professor`. Só com o texto em `revisao`. Vale para as duas modalidades: competências do ENEM (`c1`..`c5`, notas 0, 40, ..., 200) e critérios da correção convencional (0 a 10). `nota` null desfaz a validação. Para enviar a devolutiva, todas as notas precisam estar validadas.",
+        "description": "Só `professor`. Só com o texto em `revisao`. Vale para as duas modalidades: competências do ENEM (`c1`..`c5`, notas 0, 40, ..., 200) e critérios da correção convencional (0 a 10). `nota` null desfaz a validação. `melhorar` e `sugestao` (opcionais) guardam a versão do professor desses textos, que é a que vai ao estudante; vazio tira o campo da devolutiva. Para enviar a devolutiva, todas as notas precisam estar validadas.",
         "operationId": "validarNotas",
         "requestBody": {
           "required": true,
@@ -560,7 +560,7 @@
                     "items": {
                       "type": "object",
                       "required": ["chave", "nota"],
-                      "properties": { "chave": { "type": "string", "example": "c1" }, "nota": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true } }
+                      "properties": { "chave": { "type": "string", "example": "c1" }, "nota": { "type": "integer", "minimum": 0, "maximum": 200, "nullable": true }, "melhorar": { "type": "string" }, "sugestao": { "type": "string" } }
                     }
                   }
                 }
@@ -874,17 +874,19 @@
       },
       "Nota": {
         "type": "object",
-        "required": ["chave", "titulo", "peso", "nota_maxima", "nota_ia", "justificativa", "melhorar", "sugestao", "nota_professor", "decidido_por", "decidido_em"],
+        "required": ["chave", "titulo", "peso", "nota_maxima", "nota_ia", "justificativa", "melhorar", "sugestao", "nota_professor", "melhorar_professor", "sugestao_professor", "decidido_por", "decidido_em"],
         "properties": {
           "chave": { "type": "string", "description": "`c1`..`c5` (competências do ENEM) ou o critério convencional (`gramatica`, `coesao`, `coerencia`, `argumentacao`, `estrutura`, `clareza`)." },
           "titulo": { "type": "string" },
           "peso": { "type": "integer", "description": "Peso na média da correção convencional." },
           "nota_maxima": { "type": "integer", "enum": [10, 200] },
           "nota_ia": { "type": "integer", "description": "Sugestão da IA." },
-          "justificativa": { "type": "string" },
-          "melhorar": { "type": "string", "description": "Erros e pontos a melhorar no item." },
-          "sugestao": { "type": "string", "description": "Sugestão de melhoria para o estudante." },
+          "justificativa": { "type": "string", "description": "Por que a IA sugeriu a nota. Só para o professor; não vai ao estudante." },
+          "melhorar": { "type": "string", "description": "Erros e pontos a melhorar no item, segundo a IA." },
+          "sugestao": { "type": "string", "description": "Sugestão de melhoria para o estudante, segundo a IA." },
           "nota_professor": { "type": "integer", "nullable": true, "description": "Nota validada; só ela chega ao estudante." },
+          "melhorar_professor": { "type": "string", "nullable": true, "description": "Versão do professor do \"a melhorar\" (null: vale o da IA). Vazio tira o campo da devolutiva." },
+          "sugestao_professor": { "type": "string", "nullable": true, "description": "Versão do professor da sugestão (null: vale a da IA). Vazio tira o campo da devolutiva." },
           "decidido_por": { "type": "string", "nullable": true },
           "decidido_em": { "type": "string", "format": "date-time", "nullable": true }
         }
@@ -993,7 +995,6 @@
                     "titulo": { "type": "string" },
                     "nota": { "type": "integer" },
                     "nota_maxima": { "type": "integer" },
-                    "justificativa": { "type": "string" },
                     "melhorar": { "type": "string" },
                     "sugestao": { "type": "string" }
                   }

@@ -625,8 +625,13 @@ func TestModalidades(t *testing.T) {
 	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas", prof, map[string]any{"notas": []map[string]any{{"chave": "coesao", "nota": 8}}}), 409, "item de outra modalidade")
 	exigir(t, c.chamar("PUT", "/api/textos/"+id+"/notas", prof, map[string]any{"notas": []any{}}), 422, "sem notas")
 
+	// O professor reescreve a sugestão e apaga o "a melhorar" do primeiro item.
+	validar[0]["melhorar"], validar[0]["sugestao"] = "  ", "Sugestão do professor."
 	r = c.chamar("PUT", "/api/textos/"+id+"/notas", prof, map[string]any{"notas": validar})
 	exigir(t, r, 200, "validar notas")
+	if n := lista(r.corpo["notas"])[0].(map[string]any); n["melhorar_professor"] != "" || n["sugestao_professor"] != "Sugestão do professor." || n["melhorar"] != "Ponto fraco." {
+		t.Fatalf("textos do professor não gravados: %v", n)
+	}
 	exigir(t, c.chamar("POST", "/api/textos/"+id+"/enviar", prof, nil), 200, "enviar")
 
 	r = c.chamar("GET", "/api/textos/"+id+"/devolutiva", prof, nil)
@@ -634,6 +639,12 @@ func TestModalidades(t *testing.T) {
 	av := r.corpo["avaliacao"].(map[string]any)
 	if av["modalidade"] != "enem" || int(av["nota"].(float64)) != total || av["nota_maxima"].(float64) != 1000 || len(lista(av["notas"])) != 5 {
 		t.Fatalf("devolutiva com notas erradas (total %d): %s", total, r.bruto)
+	}
+	if n := lista(av["notas"])[0].(map[string]any); n["melhorar"] != "" || n["sugestao"] != "Sugestão do professor." || n["justificativa"] != nil {
+		t.Fatalf("devolutiva sem os textos do professor: %v", n)
+	}
+	if n := lista(av["notas"])[1].(map[string]any); n["sugestao"] != "Sugestão." {
+		t.Fatalf("item sem revisão deveria levar o texto da IA: %v", n)
 	}
 
 	// Correção convencional: critérios ligados pelo admin, nota de 0 a 10 com média ponderada.

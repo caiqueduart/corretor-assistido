@@ -75,25 +75,57 @@
                 </div>
             </div>
 
-            @if (nota.justificativa || nota.melhorar || nota.sugestao) {
-                <details class="avaliacao__detalhes">
-                    <summary>Por que a IA sugeriu {{ nota.notaIa }}</summary>
-                    <dl>
-                        @if (nota.justificativa) {
-                            <dt>Justificativa</dt>
-                            <dd>{{ nota.justificativa }}</dd>
+            <details class="avaliacao__detalhes">
+                <summary>Detalhes da nota</summary>
+                <div class="avaliacao__campos">
+                    @if (nota.justificativa) {
+                        <div class="avaliacao__campo">
+                            <p class="avaliacao__rotulo">
+                                Justificativa da IA <span class="avaliacao__aviso">não vai para o aluno</span>
+                            </p>
+                            <p class="avaliacao__justificativa">{{ nota.justificativa }}</p>
+                        </div>
+                    }
+
+                    @if (bloqueado()) {
+                        @if (melhorarFinal(nota)) {
+                            <div class="avaliacao__campo">
+                                <p class="avaliacao__rotulo">A melhorar</p>
+                                <p>{{ melhorarFinal(nota) }}</p>
+                            </div>
                         }
-                        @if (nota.melhorar) {
-                            <dt>A melhorar</dt>
-                            <dd>{{ nota.melhorar }}</dd>
+                        @if (sugestaoFinal(nota)) {
+                            <div class="avaliacao__campo">
+                                <p class="avaliacao__rotulo">Sugestão para o aluno</p>
+                                <p>{{ sugestaoFinal(nota) }}</p>
+                            </div>
                         }
-                        @if (nota.sugestao) {
-                            <dt>Sugestão para o aluno</dt>
-                            <dd>{{ nota.sugestao }}</dd>
-                        }
-                    </dl>
-                </details>
-            }
+                    } @else {
+                        <label class="avaliacao__campo">
+                            <span class="avaliacao__rotulo">A melhorar</span>
+                            <textarea
+                                class="avaliacao__texto"
+                                rows="3"
+                                [value]="melhorarFinal(nota)"
+                                [disabled]="ocupada()"
+                                placeholder="Vazio: não aparece na devolutiva."
+                                (change)="salvarTexto(nota, 'melhorar', $any($event.target).value)"
+                            ></textarea>
+                        </label>
+                        <label class="avaliacao__campo">
+                            <span class="avaliacao__rotulo">Sugestão para o aluno</span>
+                            <textarea
+                                class="avaliacao__texto"
+                                rows="3"
+                                [value]="sugestaoFinal(nota)"
+                                [disabled]="ocupada()"
+                                placeholder="Vazio: não aparece na devolutiva."
+                                (change)="salvarTexto(nota, 'sugestao', $any($event.target).value)"
+                            ></textarea>
+                        </label>
+                    }
+                </div>
+            </details>
         </li>
     }
 </ol>
