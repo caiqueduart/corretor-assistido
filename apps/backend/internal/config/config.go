@@ -42,7 +42,7 @@ func Carregar() (Config, error) {
 		AdminSenha:           os.Getenv("ADMIN_SENHA"),
 		AdminNome:            env("ADMIN_NOME", "Administrador"),
 		CorrecaoConcorrencia: 4,
-		CorrecaoTimeout:      150 * time.Second,
+		CorrecaoTimeout:      240 * time.Second,
 		SessaoDuracao:        12 * time.Hour,
 		MaxUploadMB:          10,
 	}

@@ -62,7 +62,7 @@ func executar(log *slog.Logger) error {
 	if cfg.IAAPIKey != "" {
 		prov = &ia.ChatCompativel{
 			APIKey: cfg.IAAPIKey, NomeModelo: cfg.IAModelo, BaseURL: cfg.IABaseURL,
-			HTTP: &http.Client{Timeout: cfg.CorrecaoTimeout},
+			Log: log,
 		}
 		log.Info("correção por IA ativa", "servico", cfg.IABaseURL, "modelo", cfg.IAModelo)
 	} else {

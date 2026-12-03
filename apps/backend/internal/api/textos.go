@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"corretor-textual/internal/corretor"
@@ -408,30 +409,42 @@ func (s *Servidor) agendarCorrecao(t dominio.Texto, cfg dominio.Configuracao, te
 		ctx, cancel := context.WithTimeout(s.ctx, s.cfg.CorrecaoTimeout)
 		defer cancel()
 		inicio := time.Now()
-		res, err := s.corretor.Corrigir(ctx, t.Conteudo, criterios)
-		dur := time.Since(inicio).Round(time.Millisecond)
-		if err != nil {
-			s.obs.Correcao(modelo, false, time.Since(inicio))
-			s.log.Warn("correção falhou", "texto", t.ID, "modelo", modelo, "duracao", dur.String(), "erro", err)
-			falhar(corretor.MensagemProfessor(err))
-			return
-		}
 		pedido := corretor.PedidoAvaliacao{
 			Modalidade: t.Modalidade, Texto: t.Conteudo, Tema: tema,
 			Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais),
 		}
-		notas, err := s.corretor.Avaliar(ctx, pedido, cfg.PesosConvencionais)
-		if err != nil {
+		// Apontamentos e notas não dependem um do outro: vão juntos, para a espera ser a de uma chamada só.
+		var (
+			res              corretor.Resultado
+			notas            []dominio.Nota
+			errCorr, errAval error
+			grupo            sync.WaitGroup
+		)
+		grupo.Add(2)
+		go func() { defer grupo.Done(); res, errCorr = s.corretor.Corrigir(ctx, t.Conteudo, criterios) }()
+		go func() {
+			defer grupo.Done()
+			notas, errAval = s.corretor.Avaliar(ctx, pedido, cfg.PesosConvencionais)
+		}()
+		grupo.Wait()
+		dur := time.Since(inicio).Round(time.Millisecond)
+		if errCorr != nil {
 			s.obs.Correcao(modelo, false, time.Since(inicio))
-			s.log.Warn("avaliação falhou", "texto", t.ID, "modelo", modelo, "modalidade", t.Modalidade, "erro", err)
-			falhar(corretor.MensagemProfessor(err))
+			s.log.Warn("correção falhou", "texto", t.ID, "modelo", modelo, "duracao", dur.String(), "erro", errCorr)
+			falhar(corretor.MensagemProfessor(errCorr))
+			return
+		}
+		if errAval != nil {
+			s.obs.Correcao(modelo, false, time.Since(inicio))
+			s.log.Warn("avaliação falhou", "texto", t.ID, "modelo", modelo, "modalidade", t.Modalidade, "duracao", dur.String(), "erro", errAval)
+			falhar(corretor.MensagemProfessor(errAval))
 			return
 		}
 		s.obs.Correcao(modelo, true, time.Since(inicio))
 		dur = time.Since(inicio).Round(time.Millisecond)
 		ctxS, cancelS := bg()
 		defer cancelS()
-		err = s.st.SalvarCorrecao(ctxS, t.ID, store.ResultadoCorrecao{
+		err := s.st.SalvarCorrecao(ctxS, t.ID, store.ResultadoCorrecao{
 			Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
 			Comentario: res.Comentario, Descartados: res.Descartados, Notas: notas,
 		})

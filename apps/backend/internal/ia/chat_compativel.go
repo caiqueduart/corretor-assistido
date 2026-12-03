@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -25,6 +26,9 @@ type ChatCompativel struct {
 	MaxTokens  int
 	HTTP       *http.Client
 	Tentativas int // tentativas em erros temporários (padrão 5)
+	// TempoChamada limita cada chamada à IA (padrão 90 s); o tempo total fica com o contexto.
+	TempoChamada time.Duration
+	Log          *slog.Logger // opcional: registra cada falha de chamada
 
 	// semEsquema fica ligado quando o serviço recusou o JSON Schema em response_format;
 	// a partir daí o pedido usa {"type":"json_object"} e o esquema segue só nas instruções.
@@ -122,6 +126,13 @@ func (c *ChatCompativel) GerarJSON(ctx context.Context, p Pedido, destino any) e
 
 // enviar faz uma chamada e devolve o JSON da resposta (convenção de espera de repetir).
 func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time.Duration, error) {
+	limite := c.TempoChamada
+	if limite <= 0 {
+		limite = 90 * time.Second
+	}
+	pai := ctx
+	ctx, cancel := context.WithTimeout(ctx, limite)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/chat/completions", bytes.NewReader(corpo))
 	if err != nil {
 		return "", -1, err
@@ -134,11 +145,13 @@ func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time
 	if cli == nil {
 		cli = http.DefaultClient
 	}
+	inicio := time.Now()
 	res, err := cli.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return "", -1, ctx.Err()
+		if pai.Err() != nil {
+			return "", -1, pai.Err() // o tempo total acabou: não adianta repetir
 		}
+		c.registrar("chamada à IA falhou", 0, inicio, err.Error())
 		return "", 0, fmt.Errorf("%w: %v", ErrIndisponivel, err)
 	}
 	defer res.Body.Close()
@@ -149,6 +162,7 @@ func (c *ChatCompativel) enviar(ctx context.Context, corpo []byte) (string, time
 	if res.StatusCode != http.StatusOK {
 		msg := mensagemErroChat(res.StatusCode, dados)
 		baixa := strings.ToLower(msg)
+		c.registrar("chamada à IA recusada", res.StatusCode, inicio, msg)
 		switch {
 		case res.StatusCode == http.StatusTooManyRequests && strings.Contains(baixa, "per day"):
 			// Cota do dia (plano grátis do Gemini): tentar de novo só gasta tempo.
@@ -235,4 +249,12 @@ func extrairJSON(s string) string {
 		}
 	}
 	return s
+}
+
+// registrar anota no log uma chamada que falhou (status 0 = sem resposta).
+func (c *ChatCompativel) registrar(msg string, status int, inicio time.Time, detalhe string) {
+	if c.Log == nil {
+		return
+	}
+	c.Log.Warn(msg, "modelo", c.NomeModelo, "status", status, "duracao", time.Since(inicio).Round(time.Millisecond).String(), "detalhe", detalhe)
 }
