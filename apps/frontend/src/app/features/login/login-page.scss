@@ -1,4 +1,4 @@
-/* Login: fundo azul da marca, chamada à esquerda e o formulário num cartão. */
+/* Login: fundo azul da marca, título à esquerda e o formulário num cartão. */
 :host {
     position: relative;
     display: flex;
@@ -92,11 +92,6 @@
         font-weight: var(--weight-semibold);
         letter-spacing: -0.02em;
         line-height: 1.1;
-    }
-
-    &__chamada {
-        color: var(--sidebar-text);
-        font-size: var(--text-md);
     }
 
     &__cartao {
