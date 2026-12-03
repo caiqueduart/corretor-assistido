@@ -371,77 +371,108 @@ func (s *Servidor) corrigir(w http.ResponseWriter, r *http.Request, u dominio.Us
 	escrever(w, http.StatusOK, t)
 }
 
+// prazoGravacao limita a gravação do resultado (e do erro) de uma correção. Usa um contexto
+// próprio porque a correção pode ter estourado o prazo dela.
+const prazoGravacao = 10 * time.Second
+
 // agendarCorrecao roda a correção em segundo plano, respeitando o limite de
 // correções simultâneas. O canal devolvido fecha quando ela termina.
 // Além dos apontamentos, sugere as notas por item da modalidade do texto.
 func (s *Servidor) agendarCorrecao(t dominio.Texto, cfg dominio.Configuracao, tema string, u dominio.Usuario) <-chan struct{} {
-	modelo := s.corretor.IA.Modelo()
-	criterios := cfg.Criterios
 	pronto := make(chan struct{})
 	s.jobs.Add(1)
 	go func() {
 		defer s.jobs.Done()
 		defer close(pronto)
-		bg := func() (context.Context, context.CancelFunc) {
-			return context.WithTimeout(context.Background(), 10*time.Second)
-		}
-		falhar := func(msg string) {
-			ctx, cancel := bg()
-			defer cancel()
-			if err := s.st.FalharCorrecao(ctx, t.ID, msg); err != nil {
-				s.log.Error("falha ao registrar erro de correção", "texto", t.ID, "erro", err)
-			}
-		}
-		defer func() {
-			if v := recover(); v != nil {
-				s.log.Error("pânico na correção", "texto", t.ID, "erro", v)
-				falhar("A correção falhou. Tente de novo em instantes.")
-			}
-		}()
-		select {
-		case s.fila <- struct{}{}:
-			defer func() { <-s.fila }()
-		case <-s.ctx.Done():
-			falhar("A correção foi interrompida. Tente de novo.")
-			return
-		}
-		ctx, cancel := context.WithTimeout(s.ctx, s.cfg.CorrecaoTimeout)
-		defer cancel()
-		inicio := time.Now()
-		res, err := s.corretor.Corrigir(ctx, corretor.Pedido{
-			Modalidade: t.Modalidade, Texto: t.Conteudo, Tema: tema, Criterios: criterios,
-			Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais),
-		}, cfg.PesosConvencionais)
-		dur := time.Since(inicio).Round(time.Millisecond)
-		if err != nil {
-			s.obs.Correcao(modelo, false, time.Since(inicio))
-			s.log.Warn("correção falhou", "texto", t.ID, "modelo", modelo, "modalidade", t.Modalidade, "duracao", dur.String(), "erro", err)
-			falhar(corretor.MensagemProfessor(err))
-			return
-		}
-		s.obs.Correcao(modelo, true, time.Since(inicio))
-		ctxS, cancelS := bg()
-		defer cancelS()
-		err = s.st.SalvarCorrecao(ctxS, t.ID, store.ResultadoCorrecao{
-			Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
-			Comentario: res.Comentario, Descartados: res.Descartados, Notas: res.Notas,
-		})
-		if errors.Is(err, store.ErrNaoEncontrado) {
-			s.log.Info("texto excluído durante a correção", "texto", t.ID)
-			return
-		}
-		if err != nil {
-			s.log.Error("falha ao gravar correção", "texto", t.ID, "erro", err)
-			falhar("A correção terminou, mas não foi possível gravá-la. Tente de novo.")
-			return
-		}
-		s.log.Info("correção concluída", "texto", t.ID, "modelo", modelo, "apontamentos", len(res.Apontamentos), "descartados", res.Descartados, "duracao", dur.String())
-		if err := s.st.Auditar(ctxS, &u.ID, "corrigir", "texto", t.ID,
-			fmt.Sprintf("motor=%s modelo=%s apontamentos=%d descartados=%d duracao=%s", dominio.MotorIA, modelo, len(res.Apontamentos), res.Descartados, dur)); err != nil {
-			s.log.Error("falha ao registrar auditoria", "erro", err)
-		}
+		s.executarCorrecao(t, cfg, tema, u)
 	}()
 	return pronto
+}
+
+// executarCorrecao espera a vez na fila, pede a correção à IA e grava o resultado.
+func (s *Servidor) executarCorrecao(t dominio.Texto, cfg dominio.Configuracao, tema string, u dominio.Usuario) {
+	defer s.recuperarCorrecao(t.ID)
+	liberar, ok := s.entrarNaFila()
+	if !ok {
+		s.falharCorrecao(t.ID, "A correção foi interrompida. Tente de novo.")
+		return
+	}
+	defer liberar()
+
+	modelo := s.corretor.IA.Modelo()
+	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.CorrecaoTimeout)
+	defer cancel()
+	inicio := time.Now()
+	res, err := s.corretor.Corrigir(ctx, corretor.Pedido{
+		Modalidade: t.Modalidade, Texto: t.Conteudo, Tema: tema, Criterios: cfg.Criterios,
+		Itens: dominio.ItensDe(t.Modalidade, cfg.PesosConvencionais),
+	}, cfg.PesosConvencionais)
+	dur := time.Since(inicio).Round(time.Millisecond)
+	if err != nil {
+		s.log.Warn("correção falhou", "texto", t.ID, "modelo", modelo, "modalidade", t.Modalidade, "duracao", dur.String(), "erro", err)
+		s.registrarFalhaDaIA(t.ID, modelo, inicio, err)
+		return
+	}
+	s.obs.Correcao(modelo, true, time.Since(inicio))
+	s.gravarCorrecao(t, u, modelo, res, dur)
+}
+
+// entrarNaFila ocupa uma vaga das correções simultâneas. Devolve a função que a libera, ou
+// false se o servidor foi encerrado enquanto esperava.
+func (s *Servidor) entrarNaFila() (liberar func(), ok bool) {
+	select {
+	case s.fila <- struct{}{}:
+		return func() { <-s.fila }, true
+	case <-s.ctx.Done():
+		return nil, false
+	}
+}
+
+// recuperarCorrecao deve ser chamada com defer: transforma um pânico na correção em falha registrada.
+func (s *Servidor) recuperarCorrecao(textoID string) {
+	if v := recover(); v != nil {
+		s.log.Error("pânico na correção", "texto", textoID, "erro", v)
+		s.falharCorrecao(textoID, "A correção falhou. Tente de novo em instantes.")
+	}
+}
+
+// falharCorrecao devolve o texto ao estado anterior, com a mensagem que o professor vai ler.
+func (s *Servidor) falharCorrecao(textoID, mensagem string) {
+	ctx, cancel := context.WithTimeout(context.Background(), prazoGravacao)
+	defer cancel()
+	if err := s.st.FalharCorrecao(ctx, textoID, mensagem); err != nil {
+		s.log.Error("falha ao registrar erro de correção", "texto", textoID, "erro", err)
+	}
+}
+
+// registrarFalhaDaIA conta a correção como falha nas métricas e avisa o professor.
+func (s *Servidor) registrarFalhaDaIA(textoID, modelo string, inicio time.Time, err error) {
+	s.obs.Correcao(modelo, false, time.Since(inicio))
+	s.falharCorrecao(textoID, corretor.MensagemProfessor(err))
+}
+
+// gravarCorrecao salva o resultado da IA, coloca o texto em revisão e registra a auditoria.
+func (s *Servidor) gravarCorrecao(t dominio.Texto, u dominio.Usuario, modelo string, res corretor.Resultado, dur time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), prazoGravacao)
+	defer cancel()
+	err := s.st.SalvarCorrecao(ctx, t.ID, store.ResultadoCorrecao{
+		Motor: dominio.MotorIA, Criterios: res.Criterios, Apontamentos: res.Apontamentos,
+		Comentario: res.Comentario, Descartados: res.Descartados, Notas: res.Notas,
+	})
+	if errors.Is(err, store.ErrNaoEncontrado) {
+		s.log.Info("texto excluído durante a correção", "texto", t.ID)
+		return
+	}
+	if err != nil {
+		s.log.Error("falha ao gravar correção", "texto", t.ID, "erro", err)
+		s.falharCorrecao(t.ID, "A correção terminou, mas não foi possível gravá-la. Tente de novo.")
+		return
+	}
+	s.log.Info("correção concluída", "texto", t.ID, "modelo", modelo, "apontamentos", len(res.Apontamentos), "descartados", res.Descartados, "duracao", dur.String())
+	if err := s.st.Auditar(ctx, &u.ID, "corrigir", "texto", t.ID,
+		fmt.Sprintf("motor=%s modelo=%s apontamentos=%d descartados=%d duracao=%s", dominio.MotorIA, modelo, len(res.Apontamentos), res.Descartados, dur)); err != nil {
+		s.log.Error("falha ao registrar auditoria", "erro", err)
+	}
 }
 
 // ---------- revisão do professor ----------
